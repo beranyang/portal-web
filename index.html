@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Version: 2026.12.30_18.02 -->
+<!-- Version: 2026.12.30_18.33 -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
@@ -46,14 +46,16 @@ a.lnk{color:var(--brand)}
 <main id="app"><p class="muted">讀取中…</p></main>
 <script src="config.js"></script>
 <script>
-// Version: 2026.12.30_18.02
+// Version: 2026.12.30_18.33
 const CFG = window.PORTAL_CONFIG || {};
-const VERSION = '2026.12.30_18.02';
+const VERSION = '2026.12.30_18.33';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const REAUTH = '[需要重新驗證]';
 const NONCE_KEY = 'portalNonce_v1', DONE_KEY = 'portalLoginDone';
 let ME = null;
+let SHOWN = '';   // 畫面上的內容：更新後一樣就不重畫，免得正要按的時候卡片跳動
+let SEQ = 0;      // 每次重讀、登出、登入加 1：晚到的舊回應不處理（例如更新到一半按了登出）
 
 // 裝置金鑰：同網域其他系統共用；後端各自記錄「這把金鑰是誰」
 const DEVICE_KEY = (() => {
@@ -61,9 +63,20 @@ const DEVICE_KEY = (() => {
   try { let k = localStorage.getItem('deviceKey_v1'); if (!k) { k = gen(); localStorage.setItem('deviceKey_v1', k); } return k; } catch (e) { return ''; }
 })();
 
+// 上次的卡片：打開時先畫出來再背景更新（後端重讀全部名單約 7 秒）。登出、登入別人、要重新登入時清掉
+const LAST_KEY = 'portalLast_v1', LAST_MAX_MS = 30 * 86400000;
+const last = {
+  get() {
+    try { const o = JSON.parse(localStorage.getItem(LAST_KEY) || 'null'); return o && o.d && Array.isArray(o.d.cards) && Date.now() - o.t < LAST_MAX_MS ? o.d : null; } catch (e) { return null; }
+  },
+  set(d) { try { localStorage.setItem(LAST_KEY, JSON.stringify({ t: Date.now(), d: d })); } catch (e) { /* 存不了就每次重讀 */ } },
+  clear() { try { localStorage.removeItem(LAST_KEY); } catch (e) { /* 無妨 */ } },
+};
+
 function post(fn, args) {
   if (!CFG.api) return Promise.reject(new Error('入口還沒設定完成，請聯絡管理者。'));
   return fetch(CFG.api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args }), redirect: 'follow' })
+    .catch(() => { throw new Error('連不上，請檢查網路後再試。'); })
     .then((r) => { if (!r.ok) throw new Error('連線失敗（' + r.status + '）'); return r.json(); })
     .then((o) => { if (!o || !o.ok) throw new Error((o && o.error) || '後端沒有回應'); return o.data; });
 }
@@ -91,7 +104,8 @@ const G_TICKET = (() => {
 })();
 
 function showLogin(msg, isErr) {
-  ME = null; $('logout').style.display = 'none'; $('who').textContent = '';
+  ME = null; SHOWN = ''; SEQ++; last.clear();
+  $('logout').style.display = 'none'; $('who').textContent = '';
   if (inLine) {
     const u = location.origin + location.pathname + '?openExternalBrowser=1';
     $('app').innerHTML = '<div class="box"><p style="margin-top:0">LINE 裡面不能用 Google 登入。</p><a class="btn" href="' + esc(u) + '">改用手機瀏覽器開啟</a></div>';
@@ -120,6 +134,7 @@ function takeNonce() {
   try { const o = JSON.parse(localStorage.getItem(NONCE_KEY) || '{}'); localStorage.removeItem(NONCE_KEY); return Date.now() - (o.t || 0) < 600000 ? o.n || '' : ''; } catch (e) { return ''; }
 }
 function finishLogin(ticket, isLoginTab) {
+  SHOWN = ''; SEQ++; last.clear();   // 可能換了一個人
   $('app').innerHTML = '<p class="muted">登入中…</p>';
   post('portalLogin', [ticket, takeNonce(), DEVICE_KEY]).then((r) => {
     if (!r || !r.ok) { showLogin((r && r.message) || '登入失敗', true); return; }
@@ -136,8 +151,9 @@ window.addEventListener('message', (ev) => {
 window.addEventListener('storage', (ev) => { if (ev.key === DONE_KEY && !ME) boot(); });
 
 /* ---------------- 首頁 ---------------- */
+const sig = (d) => JSON.stringify([d.name, d.cards, d.failed || []]);
 function render(d) {
-  ME = { name: d.name };
+  ME = { name: d.name }; SHOWN = sig(d);
   $('who').textContent = d.name; $('logout').style.display = 'inline-block';
   const cards = Array.isArray(d.cards) ? d.cards : [];
   let html = '';
@@ -152,15 +168,29 @@ function render(d) {
               : '<div class="card note">' + inner + '</div>';
   });
   html += '<p style="margin:18px 0 0"><button class="btn plain" id="reload" type="button">重新整理</button></p>'
-    + '<footer>資料時間 ' + esc(d.asOf || '') + '｜剛開通的系統，最慢 5 分鐘後會出現<br>版本 ' + esc(VERSION) + '</footer>';
-  $('app').innerHTML = html;
+    + '<footer><span id="asof"></span><br>剛開通的系統，最慢 5 分鐘後會出現<br>版本 ' + esc(VERSION) + '</footer>';
+  $('app').innerHTML = '<p class="warn" id="stale" hidden></p>' + html;
   $('reload').onclick = boot;
 }
+function status(d, busy, err) {
+  $('asof').textContent = '資料時間 ' + (d.asOf || '') + (busy ? '｜更新中…' : '');
+  $('reload').disabled = !!busy; $('reload').textContent = busy ? '更新中…' : '重新整理';
+  $('stale').hidden = !err; $('stale').textContent = err ? '沒有更新成功，先顯示 ' + (d.asOf || '上次') + ' 的內容。（' + err + '）' : '';
+}
 function boot() {
-  $('app').innerHTML = '<p class="muted">讀取中…</p>';
-  post('portalHome', [DEVICE_KEY]).then(render, (e) => {
+  const my = ++SEQ, old = last.get();
+  if (old) { if (sig(old) !== SHOWN) render(old); status(old, true); }
+  else { SHOWN = ''; $('app').innerHTML = '<p class="muted">讀取中…可能要等 10 秒左右。</p>'; }
+  post('portalHome', [DEVICE_KEY]).then((d) => {
+    if (my !== SEQ) return;
+    if (!(d.failed && d.failed.length)) last.set(d);   // 有系統讀不到時不存，免得下次打開少卡片
+    if (sig(d) !== SHOWN) render(d);
+    status(d, false);
+  }, (e) => {
+    if (my !== SEQ) return;
     const msg = String(e.message || e);
     if (msg.indexOf(REAUTH) >= 0) showLogin(msg.replace(REAUTH, '').replace('請先用 Google 登入。', ''), false);
+    else if (old) status(old, false, msg);
     else { $('app').innerHTML = '<div class="box"><p class="err" style="margin-top:0">讀取失敗：' + esc(msg) + '</p><button class="btn" id="retry" type="button">再試一次</button></div>'; $('retry').onclick = boot; }
   });
 }
