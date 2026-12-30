@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Version: 2026.12.30_20.08 -->
+<!-- Version: 2026.12.30_21.24 -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
@@ -59,17 +59,23 @@ a.lnk{color:var(--brand)}
 <!-- 改 config.js 時要一起換 v= 後面的版本，不然瀏覽器會用舊的設定檔最多 10 分鐘 -->
 <script src="config.js?v=2026.12.30_18.44"></script>
 <script>
-// Version: 2026.12.30_20.08
+// Version: 2026.12.30_21.24
 const CFG = window.PORTAL_CONFIG || {};
-const VERSION = '2026.12.30_20.08';
+const VERSION = '2026.12.30_21.24';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const REAUTH = '[需要重新驗證]';
 const NONCE_KEY = 'portalNonce_v1', DONE_KEY = 'portalLoginDone';
 let ME = null;
 let SHOWN = '';   // 畫面上的內容：更新後一樣就不重畫，免得正要按的時候卡片跳動
-let PEOPLE = null; // 看同事的入口：這次打開讀到的名單，不存在裝置上
-let SEQ = 0;      // 每次重讀、登出、登入加 1：晚到的舊回應不處理（例如更新到一半按了登出）
+let SEQ = 0;      // 首頁每次重讀、登出、登入加 1：晚到的舊回應不處理（例如更新到一半按了登出）
+const OLD_MS = 5 * 60000;                          // 超過這麼久沒更新，切回來時自動再更新
+let H_AT = 0, H_BUSY = false, H_ERR = false;       // 首頁：上次更新成功的時間、正在更新、上次沒更新成功
+let H_NOW = null;                                  // 首頁目前的內容（有系統讀不到時不存在裝置上，重新整理時先留著它）
+let P_AT = 0;                                      // 同事名單：上次更新成功的時間
+let AWAY = 0;                                      // 切到背景的次數
+let VIEW = null;  // 正在看：null 自己的入口、{v:'people'} 同事名單、{v:'person',id} 某位同事
+let PEOPLE = null, PJOB = 0, PBUSY = false, PERR = '';   // 同事名單（不存在裝置上）、第幾次讀（晚到的舊回應不處理）、正在讀、失敗原因
 
 // 裝置金鑰：同網域其他系統共用；後端各自記錄「這把金鑰是誰」
 const DEVICE_KEY = (() => {
@@ -77,7 +83,7 @@ const DEVICE_KEY = (() => {
   try { let k = localStorage.getItem('deviceKey_v1'); if (!k) { k = gen(); localStorage.setItem('deviceKey_v1', k); } return k; } catch (e) { return ''; }
 })();
 
-// 上次的卡片：打開時先畫出來再背景更新（後端重讀全部名單約 7 秒）。登出、登入別人、要重新登入時清掉
+// 上次的卡片：打開時先畫出來再背景更新（後端重讀全部名單要 7～10 秒）。登出、登入別人、要重新登入時清掉
 const LAST_KEY = 'portalLast_v1', LAST_MAX_MS = 30 * 86400000;
 const last = {
   get() {
@@ -87,12 +93,15 @@ const last = {
   clear() { try { localStorage.removeItem(LAST_KEY); } catch (e) { /* 無妨 */ } },
 };
 
+let WAIT_MS = 60000;   // 最多等這麼久：手機切走再回來時，有時連線斷了卻不會通知，不能一直停在「更新中」
 function post(fn, args) {
   if (!CFG.api) return Promise.reject(new Error('入口還沒設定完成，請聯絡管理者。'));
-  return fetch(CFG.api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args }), redirect: 'follow' })
-    .catch(() => { throw new Error('連不上，請檢查網路後再試。'); })
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), WAIT_MS);
+  return fetch(CFG.api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args }), redirect: 'follow', signal: stop.signal })
+    .catch(() => { throw new Error(stop.signal.aborted ? '等太久沒有回應，請再試一次。' : '連不上，請檢查網路後再試。'); })
     .then((r) => { if (!r.ok) throw new Error('連線失敗（' + r.status + '）'); return r.json(); })
-    .then((o) => { if (!o || !o.ok) throw new Error((o && o.error) || '後端沒有回應'); return o.data; });
+    .then((o) => { if (!o || !o.ok) throw new Error((o && o.error) || '後端沒有回應'); return o.data; })
+    .finally(() => clearTimeout(timer));
 }
 
 const ICONS = {
@@ -119,7 +128,8 @@ const G_TICKET = (() => {
 })();
 
 function showLogin(msg, isErr) {
-  ME = null; SHOWN = ''; SEQ++; last.clear(); PEOPLE = null; document.body.classList.remove('viewing');
+  ME = null; SHOWN = ''; SEQ++; last.clear(); sso.save({}); document.body.classList.remove('viewing');
+  VIEW = null; PEOPLE = null; PJOB++; PBUSY = false; PERR = ''; H_BUSY = false; H_ERR = false; H_NOW = null;
   $('logout').style.display = 'none'; $('who').textContent = '';
   if (inLine) {
     const u = location.origin + location.pathname + '?openExternalBrowser=1';
@@ -133,11 +143,15 @@ function showLogin(msg, isErr) {
     + '<p class="muted" id="gwait" style="margin-bottom:0">這台裝置會被記住，30 天沒用或滿 180 天要再登入一次。</p></div>';
   $('gbtn').onclick = startGoogleLogin;
 }
+/** 一次性編號：登入頁簽的票券要對得上，才知道是這個瀏覽器自己開始的登入。 */
+function newNonce() {
+  const b = new Uint8Array(18); crypto.getRandomValues(b);
+  return btoa(String.fromCharCode.apply(null, b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
 let LOGIN_TAB = null;   // 登入用的分頁：票券交回來之後由這一頁關掉（它自己不一定關得掉，手機上會擋在前面）
 function startGoogleLogin() {
   if (!CFG.login) { showLogin('入口還沒設定完成，請聯絡管理者。', true); return; }
-  const b = new Uint8Array(18); crypto.getRandomValues(b);
-  const n = btoa(String.fromCharCode.apply(null, b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const n = newNonce();
   try { localStorage.setItem(NONCE_KEY, JSON.stringify({ n: n, t: Date.now() })); } catch (e) { showLogin('這個瀏覽器不能保存登入，請改用一般瀏覽器。', true); return; }
   const url = CFG.login + '?a=' + encodeURIComponent(CFG.app || 'portal') + '&n=' + n;
   const w = window.open(url, 'portalLogin');
@@ -151,26 +165,89 @@ function takeNonce() {
   try { const o = JSON.parse(localStorage.getItem(NONCE_KEY) || '{}'); localStorage.removeItem(NONCE_KEY); return Date.now() - (o.t || 0) < 600000 ? o.n || '' : ''; } catch (e) { return ''; }
 }
 function finishLogin(ticket, isLoginTab) {
-  SHOWN = ''; SEQ++; last.clear();   // 可能換了一個人
+  SHOWN = ''; SEQ++; last.clear(); H_NOW = null; sso.save({});   // 可能換了一個人：其他系統也要重新代辦登入
   $('app').innerHTML = '<p class="muted">登入中…</p>';
   post('portalLogin', [ticket, takeNonce(), DEVICE_KEY]).then((r) => {
     if (!r || !r.ok) { showLogin((r && r.message) || '登入失敗', true); return; }
+    if (savable(r.home)) last.set(r.home);   // 登入時一起帶回來的卡片。先存：在登入分頁完成時，原本那一頁從這裡拿
     try { localStorage.setItem(DONE_KEY, String(Date.now())); } catch (e) { /* 無妨 */ }
     if (isLoginTab && window.opener) { try { window.close(); } catch (e) { /* 關不掉就留著 */ } }
-    boot();
+    boot(r.home);
   }, (e) => showLogin('登入失敗：' + e.message, true));
 }
 // 不靠來源判斷真假：票券有簽章，一次性編號對不上後端就拒絕
 window.addEventListener('message', (ev) => {
   const t = ev.data && (ev.data.loginTicket || ev.data.ptwTicket);
-  if (typeof t !== 'string' || !/^[A-Za-z0-9_.=-]{20,2000}$/.test(t) || ME) return;
+  if (typeof t !== 'string' || !/^[A-Za-z0-9_.=-]{20,2000}$/.test(t)) return;
+  const info = ticketInfo(t);
+  if (info && info.a !== (CFG.app || 'portal')) { ssoTicket(t, info); return; }   // 替其他系統代辦的登入
+  if (ME) return;
   if (LOGIN_TAB) { try { LOGIN_TAB.close(); } catch (e) { /* 關不掉就留著 */ } LOGIN_TAB = null; }
   finishLogin(t, false);
 });
 window.addEventListener('storage', (ev) => { if (ev.key === DONE_KEY && !ME) boot(); });
 
+/* ---------------- 點卡片時代辦登入 ----------------
+   許可單、上班時數和入口同一個網域，但各自記「這台裝置登入過沒有」，所以第一次開都要再按一次 Google 登入。
+   這裡在點卡片時先替那個系統跑一次公司登入，拿到票券再帶進去（go.html），使用者不用再按。
+   那個系統照樣自己驗票券、一次性編號和名單；帶不進去時，就是它原本的登入畫面。 */
+const SSO_KEY = 'portalSso_v1', GO_KEY = 'portalGo_v1', GO_URL = new URL('go.html', location.origin + location.pathname).href;
+const SSO_INFO = {}, SSO_WAIT = {};   // 代碼 → 系統資料；代碼 → 正在登入的分頁
+const sso = {
+  // { 代碼: 上次代辦的時間 }。入口登入、登出都會清掉：換人用同一台時，其他系統也會換成新的人
+  all() { try { return JSON.parse(localStorage.getItem(SSO_KEY) || '{}') || {}; } catch (e) { return {}; } },
+  save(o) { try { localStorage.setItem(SSO_KEY, JSON.stringify(o)); } catch (e) { /* 存不了就每次都代辦 */ } },
+  /** 代辦過、那個系統也登入成功了、還沒過期 → 直接開。管理者的功能要 7 天內登入過，所以 6 天就再代辦一次；其他人 25 天（系統閒置 30 天失效）。 */
+  ready(a) {
+    const t = Number(sso.all()[a]) || 0;
+    let done = 0; try { done = Number(localStorage.getItem(SSO_INFO[a].done)) || 0; } catch (e) { /* 當作沒登入 */ }
+    return t > 0 && done >= t && Date.now() - t < (ME && ME.canView ? 6 : 25) * 86400000;
+  },
+};
+/** 記下這張卡片可以代辦登入。只收同網域的網址和格式正確的代碼。 */
+function ssoAdd(c, url) {
+  const s = c.sso;
+  if (!s || !CFG.login || !DEVICE_KEY || url.indexOf(location.origin + '/') !== 0 || !/^[a-z][a-z0-9]{1,15}$/.test(s.a) || !/^\w{3,40}$/.test(s.nk) || !/^\w{3,40}$/.test(s.done)) return false;
+  SSO_INFO[s.a] = { a: s.a, nk: s.nk, done: s.done, url: url, title: String(c.title), api: /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(s.api) ? s.api : '', out: String(s.out || '') };
+  return true;
+}
+$('app').addEventListener('click', (ev) => {
+  const el = ev.target.closest('a.card[data-sso]');
+  if (!el || ev.defaultPrevented || ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
+  const s = SSO_INFO[el.dataset.sso], p = s && SSO_WAIT[s.a];
+  if (!s || sso.ready(s.a)) return;   // 登入過：照一般連結開
+  if (p && Date.now() - p.t < 120000 && !p.w.closed) { ev.preventDefault(); p.w.focus(); return; }   // 連點兩下
+  const n = newNonce();
+  try { localStorage.setItem(s.nk, JSON.stringify({ n: n, t: Date.now() })); } catch (e) { return; }
+  const w = window.open(CFG.login + '?a=' + encodeURIComponent(s.a) + '&n=' + n, '_blank');
+  if (!w) return;   // 新分頁被擋：照一般連結開，由那個系統自己登入
+  ev.preventDefault(); SSO_WAIT[s.a] = { w: w, n: n, t: Date.now() };
+});
+/** 票券裡寫的系統代碼和一次性編號（真假由各系統後端驗，這裡只用來分辨是哪一次登入）。 */
+function ticketInfo(ticket) {
+  try { const o = JSON.parse(atob(ticket.split('.')[0].replace(/-/g, '+').replace(/_/g, '/'))); return { a: String(o.a), n: String(o.n) }; } catch (e) { return null; }
+}
+/** 登入頁交回替其他系統辦的票券：帶著票券讓那個分頁進系統。對不上這一頁開始的登入就不理。 */
+function ssoTicket(ticket, o) {
+  const p = Object.prototype.hasOwnProperty.call(SSO_WAIT, o.a) ? SSO_WAIT[o.a] : null, s = p && SSO_INFO[o.a];
+  if (!p || p.n !== o.n) return;
+  delete SSO_WAIT[o.a];
+  try { localStorage.setItem(GO_KEY, JSON.stringify({ t: Date.now(), a: s.a, g: ticket, n: p.n, nk: s.nk, url: s.url, title: s.title })); } catch (e) { return; }
+  try { p.w.location.replace(GO_URL); } catch (e) { /* 下面會補 */ }
+  // 登入頁自己關掉了：改在這一頁進去（按上一頁就回入口）
+  setTimeout(() => { try { if (p.w.closed && localStorage.getItem(GO_KEY)) location.href = GO_URL; } catch (e) { /* 再點一次卡片就好 */ } }, 1200);
+}
+/** 入口登出時，把代辦登入過的系統一起登出（在那邊只刪這台裝置的登入）。回傳有登出的系統名稱。 */
+function ssoLogout() {
+  const list = Object.keys(sso.all()).map((a) => SSO_INFO[a]).filter((s) => s && s.api && /^\w+$/.test(s.out));
+  return Promise.all(list.map((s) => fetch(s.api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: s.out, args: [DEVICE_KEY] }) })
+    .then((r) => r.json()).then((o) => (o && o.ok ? s.title : ''), () => ''))).then((x) => x.filter(Boolean));
+}
+
 /* ---------------- 首頁 ---------------- */
 const sig = (d) => JSON.stringify([d.name, d.cards, d.failed || [], !!d.canView]);
+// 要不要存在這台裝置：有系統讀不到時不存，免得下次打開少卡片；先給的舊名單裡還沒有他（剛加進來的人）也不存
+const savable = (d) => !!(d && Array.isArray(d.cards) && !(d.failed && d.failed.length) && (d.cards.length || !d.stale));
 function cardsHtml(cards) {
   if (!cards.length) return '<div class="box"><p style="margin:0">目前沒有開放給你的系統。</p><p class="muted" style="margin-bottom:0">需要使用時，請跟管理者說。</p></div>';
   let html = '', group = null;
@@ -178,7 +255,7 @@ function cardsHtml(cards) {
     if (c.group !== group) { group = c.group; html += '<h2>' + esc(group) + '</h2>'; }
     const u = safeUrl(c.url);
     const inner = icon(c.icon) + '<span class="body"><span class="t">' + esc(c.title) + '</span>' + (c.sub ? '<span class="s">' + esc(c.sub) + '</span>' : '') + '</span>';
-    html += u ? '<a class="card" href="' + esc(u) + '" target="_blank" rel="noopener">' + inner + '<span class="go" aria-hidden="true">›</span></a>'
+    html += u ? '<a class="card" href="' + esc(u) + '"' + (ssoAdd(c, u) ? ' data-sso="' + esc(c.sso.a) + '"' : '') + ' target="_blank" rel="noopener">' + inner + '<span class="go" aria-hidden="true">›</span></a>'
               : '<div class="card note">' + inner + '</div>';
   });
   return html;
@@ -191,64 +268,121 @@ function render(d) {
   if (d.failed && d.failed.length) html += '<p class="warn">有些系統暫時讀不到（' + esc(d.failed.join('、')) + '），等一下再按「重新整理」。</p>';
   html += cardsHtml(cards);
   html += '<p style="margin:18px 0 0"><button class="btn plain" id="reload" type="button">重新整理</button></p>'
-    + '<footer><span id="asof"></span><br>剛開通的系統，最慢 5 分鐘後會出現<br>版本 ' + esc(VERSION) + '</footer>';
+    + '<footer><span id="asof"></span><br>剛開通的系統沒有出現時，請按「重新整理」<br>版本 ' + esc(VERSION) + '</footer>';
   $('app').innerHTML = '<p class="warn" id="stale" hidden></p>' + html;
-  $('reload').onclick = boot;
-  if ($('peek')) $('peek').onclick = () => go({ v: 'people' }, true);
+  $('reload').onclick = () => boot(null, true);
+  if ($('peek')) $('peek').onclick = () => { LIST_Y = 0; go({ v: 'people' }, true); };
 }
+/** 資料時間、重新整理按鈕、更新失敗的說明。首頁、名單、同事畫面共用，畫面上沒有的就略過。 */
 function status(d, busy, err) {
   $('asof').textContent = '資料時間 ' + (d.asOf || '') + (busy ? '｜更新中…' : '');
-  $('reload').disabled = !!busy; $('reload').textContent = busy ? '更新中…' : '重新整理';
-  $('stale').hidden = !err; $('stale').textContent = err ? '沒有更新成功，先顯示 ' + (d.asOf || '上次') + ' 的內容。（' + err + '）' : '';
+  const b = $('reload'), s = $('stale');
+  if (b) { b.disabled = !!busy; b.textContent = busy ? '更新中…' : '重新整理'; }
+  if (s) { s.hidden = !err; s.textContent = err ? '沒有更新成功，先顯示 ' + (d.asOf || '上次') + ' 的內容。（' + err + '）' : ''; }
 }
-function boot() {
-  const my = ++SEQ, old = last.get();
-  if (old) { if (sig(old) !== SHOWN) render(old); status(old, true); }
-  else { SHOWN = ''; $('app').innerHTML = '<p class="muted">讀取中…可能要等 10 秒左右。</p>'; }
-  post('portalHome', [DEVICE_KEY]).then((d) => {
-    if (my !== SEQ) return;
-    if (!(d.failed && d.failed.length)) last.set(d);   // 有系統讀不到時不存，免得下次打開少卡片
+/** 讀自己的卡片。given＝登入時已經帶回來的；byHand＝自己按重新整理（一定重讀）。後端標 stale＝先給的是上次讀到的，畫出來後再叫它在背景重讀一次。 */
+function boot(given, byHand) {
+  const my = ++SEQ, away = AWAY, reread = byHand ? 'now' : 'fresh'; H_BUSY = true; H_ERR = false;
+  let old = null;   // 畫面上的那一份：重讀失敗時留著
+  const wait = (text) => { SHOWN = ''; $('app').innerHTML = '<p class="muted">' + text + '</p>'; };
+  const take = (d, first) => {
+    const again = first && !!d.stale;
+    // 上次的名單裡沒有他的系統（多半是剛加進來）：等重讀完再說，不要先說「沒有開放給你的系統」
+    if (again && !(d.cards || []).length) { wait('正在讀取你的系統，約 10 秒…'); load(reread); return; }
+    if (savable(d)) last.set(d);
     if (sig(d) !== SHOWN) render(d);
-    status(d, false);
-  }, (e) => {
+    old = H_NOW = d; status(d, again);
+    if (again) load(reread); else { H_BUSY = false; H_AT = Date.now(); }
+  };
+  const load = (mode) => post('portalHome', [DEVICE_KEY, mode]).then((d) => { if (my === SEQ) take(d, mode === 'quick'); }, (e) => {
     if (my !== SEQ) return;
-    const msg = String(e.message || e);
+    const msg = String(e.message || e); H_BUSY = false; H_ERR = true;
     if (msg.indexOf(REAUTH) >= 0) showLogin(msg.replace(REAUTH, '').replace('請先用 Google 登入。', ''), false);
+    // 更新到一半被切走，手機可能中斷連線：不用說失敗。還在背景就等回來再試（comeBack），已經回來就馬上再試一次
+    else if (document.hidden && old) status(old, false);
+    else if (AWAY !== away) boot(null, byHand);
     else if (old) status(old, false, msg);
-    else { $('app').innerHTML = '<div class="box"><p class="err" style="margin-top:0">讀取失敗：' + esc(msg) + '</p><button class="btn" id="retry" type="button">再試一次</button></div>'; $('retry').onclick = boot; }
+    else { $('app').innerHTML = '<div class="box"><p class="err" style="margin-top:0">讀取失敗：' + esc(msg) + '</p><button class="btn" id="retry" type="button">再試一次</button></div>'; $('retry').onclick = () => boot(); }
   });
+  if (given && Array.isArray(given.cards)) { take(given, true); return; }
+  old = last.get() || H_NOW;
+  if (old) { if (sig(old) !== SHOWN) render(old); status(old, true); load(reread); }
+  else { wait('讀取中…'); load('quick'); }
 }
+// 分頁一直開著、過一陣子才切回來（手機很常見）：超過 5 分鐘、或上次沒更新成功，就自動再更新一次
+function comeBack() {
+  if (document.hidden || !ME) return;
+  if (!VIEW) { if (!H_BUSY && (H_ERR || Date.now() - H_AT > OLD_MS)) boot(); return; }
+  if (PBUSY || !(PERR || Date.now() - P_AT > OLD_MS)) return;
+  loadPeople(PEOPLE ? 'fresh' : 'quick', false);
+  if (PEOPLE) status(PEOPLE, true); else drawPeople();
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) AWAY++; else comeBack(); });
+window.addEventListener('pageshow', (ev) => { if (ev.persisted) comeBack(); });
+
 /* ---------------- 看同事的入口：後端回 canView 才有按鈕，後端每次也會再檢查 ---------------- */
 let LIST_Y = 0;   // 名單捲到哪裡，從同事的畫面回來時還原
 if (history.state) { try { history.replaceState(null, ''); } catch (e) { /* 無妨 */ } }
 try { history.scrollRestoration = 'manual'; } catch (e) { /* 無妨 */ }
-/** st：null 自己的入口、{v:'people'} 名單、{v:'person',id} 某位同事。手機的「上一頁」也走這裡。 */
+/** st 見 VIEW。push＝從按鈕進來（手機的「上一頁」走 popstate，不再加一筆）。 */
 function go(st, push) {
   if (push) history.pushState(st, '');
+  VIEW = st;
   document.body.classList.toggle('viewing', !!st);
   window.scrollTo(0, 0);
-  if (!st) { SHOWN = ''; boot(); } else if (st.v === 'person') showPerson(st.id); else showPeople(false);
+  if (!st) { SHOWN = ''; boot(); return; }
+  SEQ++; SHOWN = '';   // 首頁晚到的回應不要蓋掉這個畫面
+  // 讀過就先畫，從首頁進來時再背景更新一次
+  if (!PBUSY && (!PEOPLE || (push && st.v === 'people'))) loadPeople(PEOPLE ? 'fresh' : 'quick', false);
+  drawView();
+  if (st.v === 'people') window.scrollTo(0, LIST_Y);
 }
 window.addEventListener('popstate', (ev) => { if (ME && ME.canView) go(ev.state && ev.state.v ? ev.state : null, false); });
-const backBtn = (text) => '<button class="back" id="vback" type="button">‹ ' + text + '</button>';
 
-function showPeople(force) {
-  const my = ++SEQ; SHOWN = '';
-  if (PEOPLE && !force) { drawPeople(); window.scrollTo(0, LIST_Y); return; }
-  $('app').innerHTML = backBtn('回到我的入口') + '<p class="muted">讀取每個人的卡片…可能要等 10 秒左右。</p>';
-  $('vback').onclick = () => history.back();
-  post('portalPeople', [DEVICE_KEY]).then((d) => { if (my !== SEQ) return; PEOPLE = d; LIST_Y = 0; drawPeople(); }, (e) => {
-    if (my !== SEQ) return;
+/** 讀每個人的卡片。先用 quick 拿上次讀到的；後端標 stale 就再叫它在背景重讀一次。byHand＝自己按重新整理。 */
+function loadPeople(mode, byHand) {
+  const my = ++PJOB, away = AWAY; PBUSY = true; PERR = '';
+  post('portalPeople', [DEVICE_KEY, mode]).then((d) => {
+    if (my !== PJOB) return;
+    const sg = (x) => JSON.stringify([x.people, x.failed || []]), same = !!PEOPLE && sg(PEOPLE) === sg(d);
+    PEOPLE = d; PBUSY = false;
+    if (mode === 'quick' && d.stale) loadPeople('fresh', false); else P_AT = Date.now();
+    repaint(same);
+  }, (e) => {
+    if (my !== PJOB) return;
+    PBUSY = false;
     const msg = String(e.message || e);
     if (msg.indexOf(REAUTH) >= 0) { showLogin(msg.replace(REAUTH, '').replace('請先用 Google 登入。', ''), false); return; }
-    $('app').innerHTML = backBtn('回到我的入口') + '<div class="box"><p class="err" style="margin-top:0">讀取失敗：' + esc(msg) + '</p><button class="btn" id="retry" type="button">再試一次</button></div>';
-    $('vback').onclick = () => history.back(); $('retry').onclick = () => showPeople(true);
+    PERR = msg;
+    if (document.hidden && PEOPLE) { if (VIEW) status(PEOPLE, false); return; }   // 回來時 comeBack 會再試
+    if (AWAY !== away) { loadPeople(mode, byHand); return; }
+    repaint(!!PEOPLE);
+    if (byHand && VIEW) window.scrollTo(0, 0);   // 說明在最上面
   });
 }
+/** 讀完一次：內容一樣只換資料時間，不一樣才重畫，並停在剛才的位置。 */
+function repaint(same) {
+  if (!VIEW) return;
+  if (same) { status(PEOPLE, PBUSY, PERR); return; }
+  const y = window.scrollY; drawView(); window.scrollTo(0, y);
+}
+function drawView() {
+  const p = VIEW.v === 'person' && PEOPLE && (PEOPLE.people || []).find((x) => x.id === VIEW.id);
+  if (p) drawPerson(p); else drawPeople();
+}
+const backBtn = (text) => '<button class="back" id="vback" type="button">‹ ' + text + '</button>';
 function drawPeople() {
-  const list = PEOPLE.people || [];
   let html = backBtn('回到我的入口');
-  if (PEOPLE.failed && PEOPLE.failed.length) html += '<p class="warn">有些系統暫時讀不到（' + esc(PEOPLE.failed.join('、')) + '），卡片可能少算。</p>';
+  if (!PEOPLE) {
+    html += PBUSY ? '<p class="muted">讀取每個人的卡片…</p>'
+      : '<div class="box"><p class="err" style="margin-top:0">讀取失敗：' + esc(PERR) + '</p><button class="btn" id="retry" type="button">再試一次</button></div>';
+    $('app').innerHTML = html; $('vback').onclick = () => history.back();
+    if ($('retry')) $('retry').onclick = () => { loadPeople('quick', true); drawPeople(); };
+    return;
+  }
+  const list = PEOPLE.people || [];
+  html += '<p class="warn" id="stale" hidden></p>';
+  if (PEOPLE.failed && PEOPLE.failed.length) html += '<p class="warn">有些系統暫時讀不到（' + esc(PEOPLE.failed.join('、')) + '），先用上次讀到的。</p>';
   if (list.some((p) => p.email && !p.open)) html += '<p class="warn">入口還沒開放，同事現在登入會看到「還在測試」。下面是開放後會看到的內容。</p>';
   html += '<h2>選一位同事（' + list.length + ' 人）</h2>';
   list.forEach((p) => {
@@ -257,26 +391,25 @@ function drawPeople() {
     html += '<button class="card" type="button" data-id="' + esc(p.id) + '"><span class="body"><span class="t">' + esc(p.name) + ' <small>' + esc([p.id, p.site].filter(Boolean).join('・')) + '</small></span>'
       + '<span class="s' + (chase ? ' no' : '') + '">' + esc(sub) + '</span></span><span class="go" aria-hidden="true">›</span></button>';
   });
-  html += '<p style="margin:18px 0 0"><button class="btn plain" id="reload" type="button">重新整理</button></p><footer>資料時間 ' + esc(PEOPLE.asOf || '') + '<br>上次使用的時間最多晚 6 小時更新<br>版本 ' + esc(VERSION) + '</footer>';
+  html += '<p style="margin:18px 0 0"><button class="btn plain" id="reload" type="button">重新整理</button></p><footer><span id="asof"></span><br>剛改的權限，按「重新整理」就是最新的<br>上次使用的時間最多晚 6 小時更新<br>版本 ' + esc(VERSION) + '</footer>';
   $('app').innerHTML = html;
-  $('vback').onclick = () => history.back(); $('reload').onclick = () => { window.scrollTo(0, 0); showPeople(true); };
+  $('vback').onclick = () => history.back(); $('reload').onclick = () => { loadPeople('now', true); status(PEOPLE, true); };
   $('app').querySelectorAll('[data-id]').forEach((b) => { b.onclick = () => { LIST_Y = window.scrollY; go({ v: 'person', id: b.dataset.id }, true); }; });
+  status(PEOPLE, PBUSY, PERR);
 }
-function showPerson(id) {
-  const p = PEOPLE && (PEOPLE.people || []).find((x) => x.id === id);
-  if (!p) { showPeople(false); return; }
-  SEQ++; SHOWN = '';
+function drawPerson(p) {
   $('app').innerHTML = backBtn('回名單') + '<div class="vbar"><b>正在看 ' + esc(p.name) + '（' + esc(p.id) + '）的入口</b>點開用的是你自己的帳號：可以確認網址打得開，不能代替他登入。'
     + (p.email ? (p.open ? '' : '<br>入口還沒開放，他現在登入會看到「還在測試」。') : '<br>他沒有登記 Email，不能登入。') + '</div>'
-    + cardsHtml(p.cards) + '<footer>資料時間 ' + esc(PEOPLE.asOf || '') + '｜' + (p.used ? '他上次使用 ' + esc(p.used) : '他還沒登入過') + '</footer>';
+    + cardsHtml(p.cards) + '<footer><span id="asof"></span><br>' + (p.used ? '他上次使用 ' + esc(p.used) : '他還沒登入過') + '</footer>';
   $('vback').onclick = () => history.back();
+  status(PEOPLE, PBUSY);
 }
 
 $('logout').onclick = () => {
   $('logout').disabled = true;
-  post('portalLogout', [DEVICE_KEY]).catch(() => {}).then(() => {
-    // 裝置金鑰和同網域其他系統共用，不刪；只取消這個入口記住的登入
-    $('logout').disabled = false; showLogin('已登出。', false);
+  // 裝置金鑰和同網域其他系統共用，不刪；取消這個入口記住的登入，和入口代辦登入過的系統
+  Promise.all([ssoLogout(), post('portalLogout', [DEVICE_KEY]).catch(() => {})]).then(([names]) => {
+    $('logout').disabled = false; showLogin('已登出' + (names.length ? '（' + names.join('、') + '也一起登出）' : '') + '。', false);
   });
 };
 if (G_TICKET) finishLogin(G_TICKET, true); else if (!DEVICE_KEY || inLine) showLogin('', false); else boot();

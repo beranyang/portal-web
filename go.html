@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<!-- Version: 2026.12.30_21.24 -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>正在進入…</title>
+<style>
+body{margin:0;background:#f3f6f5;color:#5b6b68;font:17px/1.6 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
+p{max-width:560px;margin:0 auto;padding:24px 16px}
+@media (prefers-color-scheme:dark){body{background:#111817;color:#9fb0ac}}
+</style>
+</head>
+<body>
+<p id="m">正在進入…</p>
+<script>
+// Version: 2026.12.30_21.24
+// 入口代辦登入的最後一站：把公司登入的票券交給同網域的系統，由它自己驗。資料由入口放在 localStorage，讀完就刪。
+(function () {
+  var KEY = 'portalGo_v1', o = null;
+  // 和入口的分頁脫鉤：系統的網頁登入完如果發現自己是被別頁開的，會把分頁關掉
+  try { window.opener = null; } catch (e) { /* 無妨 */ }
+  try { o = JSON.parse(localStorage.getItem(KEY) || 'null'); localStorage.removeItem(KEY); } catch (e) { o = null; }
+  var ok = o && Date.now() - o.t < 60000 && String(o.url).indexOf(location.origin + '/') === 0 && o.url.indexOf('#') < 0
+    && /^[A-Za-z0-9_.=-]{20,2000}$/.test(o.g) && /^\w{3,40}$/.test(o.nk) && /^[a-z][a-z0-9]{1,15}$/.test(o.a);
+  if (!ok) { location.replace('./'); return; }   // 沒有要帶的東西（例如重新整理這一頁）→ 回入口
+  document.getElementById('m').textContent = '正在進入 ' + o.title + '…';
+  try {
+    localStorage.setItem(o.nk, JSON.stringify({ n: o.n, t: Date.now() }));
+    var s = JSON.parse(localStorage.getItem('portalSso_v1') || '{}') || {}; s[o.a] = Date.now(); localStorage.setItem('portalSso_v1', JSON.stringify(s));
+  } catch (e) { /* 記不住就下次再代辦一次 */ }
+  location.replace(o.url + '#g=' + o.g);
+})();
+</script>
+</body>
+</html>
