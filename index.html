@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Version: 2026.12.30_18.33 -->
+<!-- Version: 2026.12.30_18.44 -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
@@ -44,11 +44,12 @@ a.lnk{color:var(--brand)}
 <body>
 <header><h1>員工入口</h1><span id="who"></span><button id="logout" type="button">登出</button></header>
 <main id="app"><p class="muted">讀取中…</p></main>
-<script src="config.js"></script>
+<!-- 改 config.js 時要一起換 v= 後面的版本，不然瀏覽器會用舊的設定檔最多 10 分鐘 -->
+<script src="config.js?v=2026.12.30_18.44"></script>
 <script>
-// Version: 2026.12.30_18.33
+// Version: 2026.12.30_18.44
 const CFG = window.PORTAL_CONFIG || {};
-const VERSION = '2026.12.30_18.33';
+const VERSION = '2026.12.30_18.44';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const REAUTH = '[需要重新驗證]';
