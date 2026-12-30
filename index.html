@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Version: 2026.12.30_18.44 -->
+<!-- Version: 2026.12.30_18.51 -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
@@ -47,9 +47,9 @@ a.lnk{color:var(--brand)}
 <!-- 改 config.js 時要一起換 v= 後面的版本，不然瀏覽器會用舊的設定檔最多 10 分鐘 -->
 <script src="config.js?v=2026.12.30_18.44"></script>
 <script>
-// Version: 2026.12.30_18.44
+// Version: 2026.12.30_18.51
 const CFG = window.PORTAL_CONFIG || {};
-const VERSION = '2026.12.30_18.44';
+const VERSION = '2026.12.30_18.51';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const REAUTH = '[需要重新驗證]';
@@ -119,6 +119,7 @@ function showLogin(msg, isErr) {
     + '<p class="muted" id="gwait" style="margin-bottom:0">這台裝置會被記住，30 天沒用或滿 180 天要再登入一次。</p></div>';
   $('gbtn').onclick = startGoogleLogin;
 }
+let LOGIN_TAB = null;   // 登入用的分頁：票券交回來之後由這一頁關掉（它自己不一定關得掉，手機上會擋在前面）
 function startGoogleLogin() {
   if (!CFG.login) { showLogin('入口還沒設定完成，請聯絡管理者。', true); return; }
   const b = new Uint8Array(18); crypto.getRandomValues(b);
@@ -127,6 +128,7 @@ function startGoogleLogin() {
   const url = CFG.login + '?a=' + encodeURIComponent(CFG.app || 'portal') + '&n=' + n;
   const w = window.open(url, 'portalLogin');
   if (!w) { location.href = url; return; }
+  LOGIN_TAB = w;
   $('gbtn').disabled = true;
   $('gwait').innerHTML = '請在新開的分頁完成登入，完成後會自動回到這裡。<br><a class="lnk" href="#" id="gretry">沒反應？再按一次</a>';
   $('gretry').onclick = (e) => { e.preventDefault(); showLogin('', false); };
@@ -147,7 +149,9 @@ function finishLogin(ticket, isLoginTab) {
 // 不靠來源判斷真假：票券有簽章，一次性編號對不上後端就拒絕
 window.addEventListener('message', (ev) => {
   const t = ev.data && (ev.data.loginTicket || ev.data.ptwTicket);
-  if (typeof t === 'string' && /^[A-Za-z0-9_.=-]{20,2000}$/.test(t) && !ME) finishLogin(t, false);
+  if (typeof t !== 'string' || !/^[A-Za-z0-9_.=-]{20,2000}$/.test(t) || ME) return;
+  if (LOGIN_TAB) { try { LOGIN_TAB.close(); } catch (e) { /* 關不掉就留著 */ } LOGIN_TAB = null; }
+  finishLogin(t, false);
 });
 window.addEventListener('storage', (ev) => { if (ev.key === DONE_KEY && !ME) boot(); });
 
