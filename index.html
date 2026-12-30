@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Version: 2026.12.30_18.51 -->
+<!-- Version: 2026.12.30_20.08 -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
@@ -37,6 +37,18 @@ a.card:active{transform:scale(.99);background:var(--bg)}
 .muted{color:var(--sub);font-size:15px}
 .err{color:var(--err)}
 .warn{background:var(--warn-bg);color:var(--warn);border-radius:12px;padding:10px 14px;font-size:15px;margin:0 0 14px}
+/* 看同事的入口 */
+.peek{display:flex;align-items:center;gap:10px;width:100%;font:inherit;font-size:16px;font-weight:600;color:var(--brand);background:transparent;border:1px solid var(--line);border-radius:12px;padding:10px 14px;min-height:48px;margin:0 0 6px;text-align:left}
+.peek svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.peek .go{margin-left:auto;font-weight:400;font-size:20px}
+.back{font:inherit;font-size:16px;color:var(--brand);background:none;border:0;padding:8px 10px 8px 2px;min-height:44px}
+.card .t,.card .s{display:block}
+.card .t small{font-weight:400;font-size:14px;color:var(--sub)}
+.card .s.no{color:var(--warn)}
+.vbar{background:var(--warn-bg);color:var(--warn);border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.55;margin:0 0 14px}
+.vbar b{display:block;font-size:17px}
+body.viewing header{background:#8a5200;color:#fff}
+@media (prefers-color-scheme:dark){body.viewing header{background:#ffc078;color:#2b1a00}}
 footer{color:var(--sub);font-size:13px;text-align:center;margin-top:22px}
 a.lnk{color:var(--brand)}
 </style>
@@ -47,15 +59,16 @@ a.lnk{color:var(--brand)}
 <!-- 改 config.js 時要一起換 v= 後面的版本，不然瀏覽器會用舊的設定檔最多 10 分鐘 -->
 <script src="config.js?v=2026.12.30_18.44"></script>
 <script>
-// Version: 2026.12.30_18.51
+// Version: 2026.12.30_20.08
 const CFG = window.PORTAL_CONFIG || {};
-const VERSION = '2026.12.30_18.51';
+const VERSION = '2026.12.30_20.08';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const REAUTH = '[需要重新驗證]';
 const NONCE_KEY = 'portalNonce_v1', DONE_KEY = 'portalLoginDone';
 let ME = null;
 let SHOWN = '';   // 畫面上的內容：更新後一樣就不重畫，免得正要按的時候卡片跳動
+let PEOPLE = null; // 看同事的入口：這次打開讀到的名單，不存在裝置上
 let SEQ = 0;      // 每次重讀、登出、登入加 1：晚到的舊回應不處理（例如更新到一半按了登出）
 
 // 裝置金鑰：同網域其他系統共用；後端各自記錄「這把金鑰是誰」
@@ -89,6 +102,7 @@ const ICONS = {
   'clock': '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>',
   'sun': '<circle cx="12" cy="12" r="4"/><path d="M3 12h1M20 12h1M12 3v1M12 20v1M5.6 5.6l.7.7M17.7 17.7l.7.7M18.4 5.6l-.7.7M6.3 17.7l-.7.7"/>',
   'folder': '<path d="M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2"/>',
+  'users': '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 5a3.2 3.2 0 0 1 0 6.2M17.5 14.8c2.1.6 3.5 2.4 3.5 5.2"/>',
   'link': '<path d="M10 14a3.5 3.5 0 0 0 5 0l4-4a3.5 3.5 0 0 0-5-5l-.5.5"/><path d="M14 10a3.5 3.5 0 0 0-5 0l-4 4a3.5 3.5 0 0 0 5 5l.5-.5"/>',
 };
 const icon = (n) => '<span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24">' + (ICONS[n] || ICONS.link) + '</svg></span>';
@@ -105,7 +119,7 @@ const G_TICKET = (() => {
 })();
 
 function showLogin(msg, isErr) {
-  ME = null; SHOWN = ''; SEQ++; last.clear();
+  ME = null; SHOWN = ''; SEQ++; last.clear(); PEOPLE = null; document.body.classList.remove('viewing');
   $('logout').style.display = 'none'; $('who').textContent = '';
   if (inLine) {
     const u = location.origin + location.pathname + '?openExternalBrowser=1';
@@ -156,26 +170,31 @@ window.addEventListener('message', (ev) => {
 window.addEventListener('storage', (ev) => { if (ev.key === DONE_KEY && !ME) boot(); });
 
 /* ---------------- 首頁 ---------------- */
-const sig = (d) => JSON.stringify([d.name, d.cards, d.failed || []]);
-function render(d) {
-  ME = { name: d.name }; SHOWN = sig(d);
-  $('who').textContent = d.name; $('logout').style.display = 'inline-block';
-  const cards = Array.isArray(d.cards) ? d.cards : [];
-  let html = '';
-  if (d.failed && d.failed.length) html += '<p class="warn">有些系統暫時讀不到（' + esc(d.failed.join('、')) + '），等一下再按「重新整理」。</p>';
-  if (!cards.length) html += '<div class="box"><p style="margin:0">目前沒有開放給你的系統。</p><p class="muted" style="margin-bottom:0">需要使用時，請跟管理者說。</p></div>';
-  let group = null;
+const sig = (d) => JSON.stringify([d.name, d.cards, d.failed || [], !!d.canView]);
+function cardsHtml(cards) {
+  if (!cards.length) return '<div class="box"><p style="margin:0">目前沒有開放給你的系統。</p><p class="muted" style="margin-bottom:0">需要使用時，請跟管理者說。</p></div>';
+  let html = '', group = null;
   cards.forEach((c) => {
     if (c.group !== group) { group = c.group; html += '<h2>' + esc(group) + '</h2>'; }
     const u = safeUrl(c.url);
-    const inner = icon(c.icon) + '<span class="body"><div class="t">' + esc(c.title) + '</div>' + (c.sub ? '<div class="s">' + esc(c.sub) + '</div>' : '') + '</span>';
+    const inner = icon(c.icon) + '<span class="body"><span class="t">' + esc(c.title) + '</span>' + (c.sub ? '<span class="s">' + esc(c.sub) + '</span>' : '') + '</span>';
     html += u ? '<a class="card" href="' + esc(u) + '" target="_blank" rel="noopener">' + inner + '<span class="go" aria-hidden="true">›</span></a>'
               : '<div class="card note">' + inner + '</div>';
   });
+  return html;
+}
+function render(d) {
+  ME = { name: d.name, canView: !!d.canView }; SHOWN = sig(d);
+  $('who').textContent = d.name; $('logout').style.display = 'inline-block';
+  const cards = Array.isArray(d.cards) ? d.cards : [];
+  let html = d.canView ? '<button class="peek" id="peek" type="button"><svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS.users + '</svg>看同事的入口<span class="go" aria-hidden="true">›</span></button>' : '';
+  if (d.failed && d.failed.length) html += '<p class="warn">有些系統暫時讀不到（' + esc(d.failed.join('、')) + '），等一下再按「重新整理」。</p>';
+  html += cardsHtml(cards);
   html += '<p style="margin:18px 0 0"><button class="btn plain" id="reload" type="button">重新整理</button></p>'
     + '<footer><span id="asof"></span><br>剛開通的系統，最慢 5 分鐘後會出現<br>版本 ' + esc(VERSION) + '</footer>';
   $('app').innerHTML = '<p class="warn" id="stale" hidden></p>' + html;
   $('reload').onclick = boot;
+  if ($('peek')) $('peek').onclick = () => go({ v: 'people' }, true);
 }
 function status(d, busy, err) {
   $('asof').textContent = '資料時間 ' + (d.asOf || '') + (busy ? '｜更新中…' : '');
@@ -199,6 +218,60 @@ function boot() {
     else { $('app').innerHTML = '<div class="box"><p class="err" style="margin-top:0">讀取失敗：' + esc(msg) + '</p><button class="btn" id="retry" type="button">再試一次</button></div>'; $('retry').onclick = boot; }
   });
 }
+/* ---------------- 看同事的入口：後端回 canView 才有按鈕，後端每次也會再檢查 ---------------- */
+let LIST_Y = 0;   // 名單捲到哪裡，從同事的畫面回來時還原
+if (history.state) { try { history.replaceState(null, ''); } catch (e) { /* 無妨 */ } }
+try { history.scrollRestoration = 'manual'; } catch (e) { /* 無妨 */ }
+/** st：null 自己的入口、{v:'people'} 名單、{v:'person',id} 某位同事。手機的「上一頁」也走這裡。 */
+function go(st, push) {
+  if (push) history.pushState(st, '');
+  document.body.classList.toggle('viewing', !!st);
+  window.scrollTo(0, 0);
+  if (!st) { SHOWN = ''; boot(); } else if (st.v === 'person') showPerson(st.id); else showPeople(false);
+}
+window.addEventListener('popstate', (ev) => { if (ME && ME.canView) go(ev.state && ev.state.v ? ev.state : null, false); });
+const backBtn = (text) => '<button class="back" id="vback" type="button">‹ ' + text + '</button>';
+
+function showPeople(force) {
+  const my = ++SEQ; SHOWN = '';
+  if (PEOPLE && !force) { drawPeople(); window.scrollTo(0, LIST_Y); return; }
+  $('app').innerHTML = backBtn('回到我的入口') + '<p class="muted">讀取每個人的卡片…可能要等 10 秒左右。</p>';
+  $('vback').onclick = () => history.back();
+  post('portalPeople', [DEVICE_KEY]).then((d) => { if (my !== SEQ) return; PEOPLE = d; LIST_Y = 0; drawPeople(); }, (e) => {
+    if (my !== SEQ) return;
+    const msg = String(e.message || e);
+    if (msg.indexOf(REAUTH) >= 0) { showLogin(msg.replace(REAUTH, '').replace('請先用 Google 登入。', ''), false); return; }
+    $('app').innerHTML = backBtn('回到我的入口') + '<div class="box"><p class="err" style="margin-top:0">讀取失敗：' + esc(msg) + '</p><button class="btn" id="retry" type="button">再試一次</button></div>';
+    $('vback').onclick = () => history.back(); $('retry').onclick = () => showPeople(true);
+  });
+}
+function drawPeople() {
+  const list = PEOPLE.people || [];
+  let html = backBtn('回到我的入口');
+  if (PEOPLE.failed && PEOPLE.failed.length) html += '<p class="warn">有些系統暫時讀不到（' + esc(PEOPLE.failed.join('、')) + '），卡片可能少算。</p>';
+  if (list.some((p) => p.email && !p.open)) html += '<p class="warn">入口還沒開放，同事現在登入會看到「還在測試」。下面是開放後會看到的內容。</p>';
+  html += '<h2>選一位同事（' + list.length + ' 人）</h2>';
+  list.forEach((p) => {
+    const has = p.cards.length > 0, sub = (has ? p.cards.length + ' 張卡片' : '沒有卡片') + '｜' + (!p.email ? '沒有登記 Email，不能登入' : p.used ? '上次使用 ' + p.used : '還沒登入過');
+    const chase = has && (!p.email || (p.open && !p.used));   // 要追的人才標橘色：有卡片，卻不能登入或還沒登入過
+    html += '<button class="card" type="button" data-id="' + esc(p.id) + '"><span class="body"><span class="t">' + esc(p.name) + ' <small>' + esc([p.id, p.site].filter(Boolean).join('・')) + '</small></span>'
+      + '<span class="s' + (chase ? ' no' : '') + '">' + esc(sub) + '</span></span><span class="go" aria-hidden="true">›</span></button>';
+  });
+  html += '<p style="margin:18px 0 0"><button class="btn plain" id="reload" type="button">重新整理</button></p><footer>資料時間 ' + esc(PEOPLE.asOf || '') + '<br>上次使用的時間最多晚 6 小時更新<br>版本 ' + esc(VERSION) + '</footer>';
+  $('app').innerHTML = html;
+  $('vback').onclick = () => history.back(); $('reload').onclick = () => { window.scrollTo(0, 0); showPeople(true); };
+  $('app').querySelectorAll('[data-id]').forEach((b) => { b.onclick = () => { LIST_Y = window.scrollY; go({ v: 'person', id: b.dataset.id }, true); }; });
+}
+function showPerson(id) {
+  const p = PEOPLE && (PEOPLE.people || []).find((x) => x.id === id);
+  if (!p) { showPeople(false); return; }
+  SEQ++; SHOWN = '';
+  $('app').innerHTML = backBtn('回名單') + '<div class="vbar"><b>正在看 ' + esc(p.name) + '（' + esc(p.id) + '）的入口</b>點開用的是你自己的帳號：可以確認網址打得開，不能代替他登入。'
+    + (p.email ? (p.open ? '' : '<br>入口還沒開放，他現在登入會看到「還在測試」。') : '<br>他沒有登記 Email，不能登入。') + '</div>'
+    + cardsHtml(p.cards) + '<footer>資料時間 ' + esc(PEOPLE.asOf || '') + '｜' + (p.used ? '他上次使用 ' + esc(p.used) : '他還沒登入過') + '</footer>';
+  $('vback').onclick = () => history.back();
+}
+
 $('logout').onclick = () => {
   $('logout').disabled = true;
   post('portalLogout', [DEVICE_KEY]).catch(() => {}).then(() => {
