@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Version: 2026.12.31_10.05 -->
+<!-- Version: 2026.12.31_10.23 -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
@@ -121,9 +121,9 @@ a.lnk{color:var(--brand)}
 <!-- 改 config.js 時要一起換 v= 後面的版本，不然瀏覽器會用舊的設定檔最多 10 分鐘 -->
 <script src="config.js?v=2026.12.30_18.44"></script>
 <script>
-// Version: 2026.12.31_10.05
+// Version: 2026.12.31_10.23
 const CFG = window.PORTAL_CONFIG || {};
-const VERSION = '2026.12.31_10.05';
+const VERSION = '2026.12.31_10.23';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const REAUTH = '[需要重新驗證]';
@@ -194,12 +194,36 @@ const G_TICKET = (() => {
   return m[1];
 })();
 
+/* 從別的地方的按鈕進來：網址帶 ?open=truck（可加 &tab=trend 或 km）→ 登入後直接打開那一頁；沒有那張卡片就停在首頁。
+   記在這個分頁裡 15 分鐘，換頁去登入再回來也還在。 */
+const WANT_KEY = 'portalWant_v1';
+let WANT = (() => {
+  try {
+    const q = new URLSearchParams(location.search), v = q.get('open') || '';
+    if (v === 'truck') {
+      sessionStorage.setItem(WANT_KEY, JSON.stringify({ t: Date.now(), v: v, tab: /^(fuel|km|trend)$/.test(q.get('tab') || '') ? q.get('tab') : '' }));
+      if (!inLine) history.replaceState(null, '', location.pathname + location.hash);
+    }
+    const o = JSON.parse(sessionStorage.getItem(WANT_KEY) || 'null');
+    return o && o.v === 'truck' && Date.now() - o.t < 900000 ? { v: o.v, tab: o.tab } : null;
+  } catch (e) { return null; }
+})();
+/** 首頁畫好之後：有那張卡片就打開；卡片已經是最新的還沒有，就算了。 */
+function openWanted(cards, final) {
+  if (!WANT || VIEW) return;
+  const st = WANT, has = cards.some((c) => c.view === st.v);
+  if (!has && !final) return;
+  WANT = null; try { sessionStorage.removeItem(WANT_KEY); } catch (e) { /* 無妨 */ }
+  if (has) setTimeout(() => { if (ME && !VIEW) go({ v: st.v, tab: st.tab }, true); }, 0);
+}
+
 function showLogin(msg, isErr) {
   ME = null; SHOWN = ''; SEQ++; last.clear(); truckForget(); sso.save({}); document.body.classList.remove('viewing');
   VIEW = null; PEOPLE = null; PJOB++; PBUSY = false; PERR = ''; H_BUSY = false; H_ERR = false; H_NOW = null;
   $('logout').style.display = 'none'; $('who').textContent = '';
   if (inLine) {
-    const u = location.origin + location.pathname + '?openExternalBrowser=1';
+    const q = new URLSearchParams(location.search); q.set('openExternalBrowser', '1');
+    const u = location.origin + location.pathname + '?' + q;
     $('app').innerHTML = '<div class="box"><p style="margin-top:0">LINE 裡面不能用 Google 登入。</p><a class="btn" href="' + esc(u) + '">改用手機瀏覽器開啟</a></div>';
     return;
   }
@@ -361,6 +385,7 @@ function boot(given, byHand) {
     if (sig(d) !== SHOWN) render(d);
     old = H_NOW = d; status(d, again);
     if (again) load(reread); else { H_BUSY = false; H_AT = Date.now(); }
+    openWanted(d.cards || [], !again);
   };
   const load = (mode) => post('portalHome', [DEVICE_KEY, mode]).then((d) => { if (my === SEQ) take(d, mode === 'quick'); }, (e) => {
     if (my !== SEQ) return;
@@ -374,7 +399,7 @@ function boot(given, byHand) {
   });
   if (given && Array.isArray(given.cards)) { take(given, true); return; }
   old = last.get() || H_NOW;
-  if (old) { if (sig(old) !== SHOWN) render(old); status(old, true); load(reread); }
+  if (old) { if (sig(old) !== SHOWN) render(old); status(old, true); load(reread); openWanted(old.cards || [], false); }
   else { wait('讀取中…'); load('quick'); }
 }
 // 分頁一直開著、過一陣子才切回來（手機很常見）：超過 5 分鐘、或上次沒更新成功，就自動再更新一次
@@ -401,7 +426,7 @@ function go(st, push) {
   window.scrollTo(0, 0);
   if (!st) { SHOWN = ''; boot(); return; }
   SEQ++; SHOWN = '';   // 首頁晚到的回應不要蓋掉這個畫面
-  if (st.v === 'truck') { truckOpen(st.id || ''); return; }
+  if (st.v === 'truck') { truckOpen(st.id || '', st.tab); return; }
   // 讀過就先畫，從首頁進來時再背景更新一次
   if (!PBUSY && (!PEOPLE || (push && st.v === 'people'))) loadPeople(PEOPLE ? 'fresh' : 'quick', false);
   drawView();
@@ -486,9 +511,9 @@ const SV = {
 };
 /** 登出、換人登入：這台裝置上和畫面上的油耗都清掉。 */
 function truckForget() { tkLast.clear(); TK.job++; Object.assign(TK, { who: '', d: null, busy: false, err: '', at: 0 }); }
-function truckOpen(who) {
+function truckOpen(who, tab) {
   if (TK.who !== who) Object.assign(TK, { who: who, d: null, at: 0 });
-  Object.assign(TK, { tab: 'fuel', open: '', range: 'year', only: '', week: null });
+  Object.assign(TK, { tab: tab || 'fuel', open: '', range: 'year', only: '', week: null });
   if (!TK.d && !who) TK.d = tkLast.get();
   if (!TK.d || Date.now() - TK.at > OLD_MS) truckLoad(TK.d ? 'fresh' : 'quick', false);
   truckDraw();
@@ -533,6 +558,7 @@ function truckDraw() {
     return;
   }
   const full = d.role === 'full', tabs = full ? [['fuel', '油耗'], ['km', '里程'], ['trend', '走勢']] : [['fuel', '油耗'], ['trend', '走勢']], f = safeUrl(d.folder);
+  if (!tabs.some((t) => t[0] === TK.tab)) TK.tab = 'fuel';
   $('app').innerHTML = back + bar + '<h2 class="tt">' + esc(d.title) + '</h2><p class="warn" id="stale" hidden></p>'
     + (d.due ? '<div class="warn duebox"><b>' + esc(d.due) + '</b>' + (d.how ? esc(d.how) : '') + (f ? '<a class="btn plain" href="' + esc(f) + '" target="_blank" rel="noopener">開啟匯入資料夾</a>' : '') + '</div>'
       : d.fresh ? '<p class="fresh">' + SV.ok + '<span>' + [].concat(d.fresh).map((x) => '<span class="nb">' + esc(x) + '</span>').join('') + '</span></p>' : '')
