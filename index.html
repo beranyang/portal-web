@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Version: 2026.12.31_10.23 -->
+<!-- Version: 2026.12.31_12.42 -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
@@ -89,11 +89,18 @@ h2.tt{font-size:22px;font-weight:700;color:var(--ink);margin:2px 2px 4px}
 .rs b.up{color:var(--brand)}
 .rs b.dn{color:var(--err)}
 .rv{font-size:27px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+/* 刷在字後面的顏色：和試算表同一套，調淡（--ka 是濃度，越小越淡）。--k＝紅,綠,藍 三個數字。說明用的色條（.scale i）不調淡 */
+:root{--ka:.55}
+@media (prefers-color-scheme:dark){:root{--ka:.38}}
+.k{display:inline-block;max-width:100%;overflow-wrap:anywhere;color:var(--ink);background:rgba(var(--k),var(--ka));border-radius:7px;padding:0 7px;line-height:1.4;font-variant-numeric:tabular-nums}
+.rt .k{margin:0 0 4px -2px}
+.rv .k{padding:5px 10px;border-radius:10px;line-height:1.1}
+.scale{display:flex;align-items:center;gap:8px;margin:6px 0 0;font-size:14px}
+.scale i{flex:none;width:92px;height:12px;border-radius:6px;background:linear-gradient(90deg,#e67c73,#ffd666,#57bb8a)}
 .r1 svg{flex:none;width:22px;height:22px;stroke:var(--sub);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .row>button[aria-expanded=true] svg{transform:rotate(180deg)}
 .bar{display:block;height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:9px 4px 1px 0}
 .bar i{display:block;height:6px;border-radius:3px;background:var(--brand)}
-.bar.bad i{background:var(--err)}
 .more{border-top:1px solid var(--line);padding:14px}
 .more h3{margin:0 0 6px;font-size:15px;font-weight:600}
 .plot{padding:12px 14px 8px}
@@ -121,9 +128,9 @@ a.lnk{color:var(--brand)}
 <!-- 改 config.js 時要一起換 v= 後面的版本，不然瀏覽器會用舊的設定檔最多 10 分鐘 -->
 <script src="config.js?v=2026.12.30_18.44"></script>
 <script>
-// Version: 2026.12.31_10.23
+// Version: 2026.12.31_12.42
 const CFG = window.PORTAL_CONFIG || {};
-const VERSION = '2026.12.31_10.23';
+const VERSION = '2026.12.31_12.42';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const REAUTH = '[需要重新驗證]';
@@ -585,28 +592,34 @@ function kmChange(c) {
   const p = Math.round((c.kmM / c.kmP - 1) * 100);
   return [p > 0 ? '多 ' + p + '%' : p < 0 ? '少 ' + -p + '%' : '一樣', ''];
 }
+/** 把顏色刷在字的後面，和試算表同一套（後端算好）。k：0 車號、1 近 3 個月、2 前 3 個月、3 最近一次。沒有顏色就只有字。 */
+function ink(c, k, text) {
+  const x = String((c.cl || [])[k] || '');
+  return /^[0-9a-f]{6}$/.test(x) ? '<span class="k" style="--k:' + [0, 2, 4].map((i) => parseInt(x.substr(i, 2), 16)) + '">' + text + '</span>' : text;
+}
 /** 「油耗」「里程」兩個頁籤。full＝後端給了全部的欄位；不是的話只有油耗，也沒有上面的合計。 */
 function truckList(d, full) {
   const fuel = TK.tab !== 'km', cars = d.cars.slice(), big = (v) => (v == null ? -1 : v), ax = axisOf(cars.map((c) => c.w.slice(-53)));
   if (full) cars.sort(fuel ? (a, b) => (a.avg == null) - (b.avg == null) || a.avg - b.avg : (a, b) => big(b.kmM) - big(a.kmM));
-  const top = Math.max.apply(null, cars.map((c) => big(fuel ? c.avg : c.kmM))) * (fuel ? 1.1 : 1), worse = cars.filter((c) => fuelChange(c)[1] === 'dn');
+  const top = Math.max.apply(null, cars.map((c) => big(c.kmM))), worse = cars.filter((c) => fuelChange(c)[1] === 'dn');
   const st = (name, v, unit, prev) => '<div><small>' + name + '</small><span class="big">' + v + '<em>' + unit + '</em></span><small>前 3 個月 ' + prev + '</small></div>';
+  const scale = fuel && cars.some((c) => c.cl) ? '<span class="scale">耗油<i></i>省油</span>' : '';
   let html = full ? '<section class="pane sum"><h3>近 3 個月（' + esc(d.range) + '）</h3><div class="two">' + st(cars.length + ' 台平均油耗', kl(d.fleet.avg), 'km/L', kl(d.fleet.prev)) + st(cars.length + ' 台每月里程', nf(d.fleet.kmM), 'km', nf(d.fleet.kmP)) + '</div>'
       + (worse.length ? '<div class="state bad">' + SV.bad + '<span>' + worse.length + ' 台明顯退步：' + esc(worse.map((c) => c.id).join('、')) + '</span></div>' : '<div class="state">' + SV.ok + '<span>沒有車明顯退步</span></div>') + '</section>'
-      + '<p class="lead">' + (fuel ? '每公升跑幾公里，越高越省油。從最耗油的排起' : '近 3 個月平均每月跑幾公里。從跑最多的排起') + '</p>'
-    : '<p class="lead"><b>近 3 個月（' + esc(d.range) + '）</b>每公升跑幾公里，越高越省油</p>';
+      + '<p class="lead">' + (fuel ? '每公升跑幾公里，越高越省油。從最耗油的排起' : '近 3 個月平均每月跑幾公里。從跑最多的排起') + scale + '</p>'
+    : '<p class="lead"><b>近 3 個月（' + esc(d.range) + '）</b>每公升跑幾公里，越高越省油' + scale + '</p>';
   html += '<section class="pane">' + cars.map((c) => {
-    const ch = fuel ? fuelChange(c) : kmChange(c), v = fuel ? c.avg : c.kmM, open = TK.open === c.id, pv = fuel ? kl(c.prev) : nf(c.kmP);
+    const ch = fuel ? fuelChange(c) : kmChange(c), v = fuel ? c.avg : c.kmM, open = TK.open === c.id, pv = fuel ? kl(c.prev) : nf(c.kmP), col = fuel ? (k, t) => ink(c, k, t) : (k, t) => t;
     const cell = (name, val) => '<div><small>' + name + '</small><span class="val">' + val + '</span></div>';
-    return '<article class="row"><button type="button" data-car="' + esc(c.id) + '" aria-expanded="' + open + '"><span class="r1"><span><span class="rt">' + esc(c.id) + '</span><span class="rs"><b class="' + ch[1] + '">' + ch[0] + '</b>'
-      + (pv === '—' ? '' : '，<span class="nb">前 3 個月 ' + pv + '</span>') + '</span></span><span class="rv">' + (fuel ? kl(v) : nf(v)) + '</span>' + SV.down + '</span>'
-      + (full ? '<span class="bar' + (ch[1] === 'dn' ? ' bad' : '') + '"><i style="width:' + Math.max(0, Math.round(big(v) / top * 100)) + '%"></i></span>' : '') + '</button>'
-      + (open ? '<div class="more"><h3>近一年油耗（越高越省油）</h3>' + oneChart(d, c, ax) + '<div class="two">' + cell('最近一次加油（' + esc(c.lastD) + '）', kl(c.last) + ' km/L')
-        + (full ? cell('近 3 個月加油', c.n + ' 次') + (fuel ? cell('每月里程', nf(c.kmM) + ' km') : cell('平均油耗', kl(c.avg) + ' km/L')) + cell('里程表', nf(c.odo) + ' km') : '') + '</div></div>' : '') + '</article>';
+    return '<article class="row"><button type="button" data-car="' + esc(c.id) + '" aria-expanded="' + open + '"><span class="r1"><span><span class="rt">' + col(0, esc(c.id)) + '</span><span class="rs"><b class="' + ch[1] + '">' + ch[0] + '</b>'
+      + (pv === '—' ? '' : '，<span class="nb">前 3 個月 ' + col(2, pv) + '</span>') + '</span></span><span class="rv">' + col(1, fuel ? kl(v) : nf(v)) + '</span>' + SV.down + '</span>'
+      + (fuel ? '' : '<span class="bar"><i style="width:' + Math.max(0, Math.round(big(v) / top * 100)) + '%"></i></span>') + '</button>'
+      + (open ? '<div class="more"><h3>近一年油耗（越高越省油）</h3>' + oneChart(d, c, ax) + '<div class="two">' + cell('最近一次加油（' + esc(c.lastD) + '）', ink(c, 3, kl(c.last)) + ' km/L')
+        + (full ? cell('近 3 個月加油', c.n + ' 次') + (fuel ? cell('每月里程', nf(c.kmM) + ' km') : cell('平均油耗', ink(c, 1, kl(c.avg)) + ' km/L')) + cell('里程表', nf(c.odo) + ' km') : '') + '</div></div>' : '') + '</article>';
   }).join('') + '</section>';
   return html + '<p class="tip">' + (!fuel ? '每月平均＝近 3 個月里程 ÷ 3。'
-    : full ? '油耗＝這段期間跑的里程 ÷ 跑這段路用掉的油。期間裡第一次加的油是補之前用掉的，所以不算。差 5% 以上才標進步或退步。' + esc(d.src || '')
-      : '每台車的車型、路線、載重不同，跟自己的前 3 個月比最準。差 5% 以上才標進步或退步。') + '</p>';
+    : full ? '油耗＝這段期間跑的里程 ÷ 跑這段路用掉的油。期間裡第一次加的油是補之前用掉的，所以不算。差 5% 以上才標進步或退步。顏色和試算表相同，是 ' + cars.length + ' 台互相比，最低的一定是紅色。' + esc(d.src || '')
+      : '每台車的車型、路線、載重不同，跟自己的前 3 個月比最準。差 5% 以上才標進步或退步。' + (scale ? '顏色是 ' + cars.length + ' 台互相比，最低的一定是紅色。' : '')) + '</p>';
 }
 /* 走勢圖：w 是每週一個數字（油耗 × 100，0＝那一週還沒有足夠的資料），最後一個是 d.end 那一天 */
 const wkDate = (d, i, n) => new Date(Date.UTC(d.end[0], d.end[1] - 1, d.end[2]) - (n - 1 - i) * 7 * 86400000), wkYM = (t) => t.getUTCFullYear() + '/' + (t.getUTCMonth() + 1);
