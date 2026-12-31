@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Version: 2026.12.31_12.42 -->
+<!-- Version: 2026.12.31_14.40 -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
@@ -25,8 +25,8 @@ a.card:active{transform:scale(.99);background:var(--bg)}
 .card .t{font-size:17px;font-weight:600;line-height:1.35}
 .card .s{font-size:14px;color:var(--sub);line-height:1.45;margin-top:2px}
 .card .body{flex:1;min-width:0}
-.card .ic{flex:none;width:42px;height:42px;border-radius:11px;background:color-mix(in srgb,var(--brand) 14%,transparent);color:var(--brand);display:flex;align-items:center;justify-content:center}
-.card .ic svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.card .ic,.chk .ic{flex:none;width:42px;height:42px;border-radius:11px;background:color-mix(in srgb,var(--brand) 14%,transparent);color:var(--brand);display:flex;align-items:center;justify-content:center}
+.card .ic svg,.chk .ic svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .card .go{flex:none;color:var(--sub);font-size:20px}
 .card.note{border-style:dashed}
 .card.note .ic{background:transparent;border:1px dashed var(--line);color:var(--sub)}
@@ -118,6 +118,30 @@ h2.tt{font-size:22px;font-weight:700;color:var(--ink);margin:2px 2px 4px}
 .leg[aria-pressed=true]{background:color-mix(in srgb,var(--brand) 12%,transparent)}
 .leg.off span,.leg.off b{font-weight:400;color:var(--sub)}
 .tip{margin:2px 2px 0;font-size:14px;line-height:1.6;color:var(--sub)}
+/* 檢查表 */
+.chk .hd{display:flex;align-items:center;gap:14px;padding:13px 14px;font-size:17px;font-weight:600;line-height:1.35}
+.chk h3{margin:0;padding:8px 14px 2px;font-size:14px;font-weight:600;color:var(--sub);border-top:1px solid var(--line)}
+.chk a{display:flex;align-items:center;gap:10px;min-height:56px;padding:6px 14px;color:inherit;text-decoration:none}
+.chk a+a{border-top:1px solid var(--line)}
+.chk a>span:first-child{flex:1;min-width:0;font-size:17px;font-weight:600}
+.chk a>b{text-align:right;font-size:16px;font-weight:600;line-height:1.35}
+.chk a small{display:block;font-size:14px;font-weight:400;color:var(--sub)}
+.chk b.ok{color:var(--brand)}
+.chk b.no{color:var(--warn)}
+.chk .go{flex:none;color:var(--sub);font-size:20px}
+/* 誰可以登入 */
+.who>*+*{border-top:1px solid var(--line)}
+.who>button{display:flex;gap:12px;align-items:flex-start;width:100%;font:inherit;color:inherit;background:transparent;border:0;padding:12px 14px;text-align:left}
+.who>*+button{border-top:1px solid var(--line)}
+.who i{flex:none;width:22px;height:22px;margin-top:2px;border:2px solid var(--sub);border-radius:50%}
+.who [aria-checked=true] i{border:7px solid var(--brand)}
+.who>div{padding:12px 14px 14px;font-size:16px;line-height:1.55}
+.who>div p{margin:0 0 10px}
+.ask{background:var(--warn-bg);color:var(--warn)}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ask .btn.plain{color:inherit;border-color:currentColor}
+.who .msg{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:15px}
+.peek small{display:block;font-size:14px;font-weight:400;color:var(--sub)}
 footer{color:var(--sub);font-size:13px;text-align:center;margin-top:22px}
 a.lnk{color:var(--brand)}
 </style>
@@ -128,9 +152,9 @@ a.lnk{color:var(--brand)}
 <!-- 改 config.js 時要一起換 v= 後面的版本，不然瀏覽器會用舊的設定檔最多 10 分鐘 -->
 <script src="config.js?v=2026.12.30_18.44"></script>
 <script>
-// Version: 2026.12.31_12.42
+// Version: 2026.12.31_14.40
 const CFG = window.PORTAL_CONFIG || {};
-const VERSION = '2026.12.31_12.42';
+const VERSION = '2026.12.31_14.40';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const REAUTH = '[需要重新驗證]';
@@ -143,10 +167,14 @@ let H_AT = 0, H_BUSY = false, H_ERR = false;       // 首頁：上次更新成�
 let H_NOW = null;                                  // 首頁目前的內容（有系統讀不到時不存在裝置上，重新整理時先留著它）
 let P_AT = 0;                                      // 同事名單：上次更新成功的時間
 let AWAY = 0;                                      // 切到背景的次數
+// 剛點開檢查表：回來時要再讀幾次，看剛填的進去了沒（紀錄表有時晚幾秒）。手機可能把這一頁收掉再重開，所以記在分頁裡
+const BACK_KEY = 'portalBack_v1';
+let H_BACK = (() => { try { const t = Number(sessionStorage.getItem(BACK_KEY)) || 0; sessionStorage.removeItem(BACK_KEY); return Date.now() - t < 1800000 ? 2 : 0; } catch (e) { return 0; } })();
 let VIEW = null;  // 正在看：null 自己的入口、{v:'people'} 同事名單、{v:'person',id} 某位同事、{v:'truck'} 油耗、{v:'truck',id} 某位同事會看到的油耗
 // 油耗：who 空白＝自己的，不然是正在看哪位同事會看到的；d 內容、at 上次更新成功的時間；其他是畫面上選了什麼
 const TK = { who: '', d: null, job: 0, busy: false, err: '', at: 0, tab: 'fuel', open: '', range: 'year', only: '', week: null };
-let PEOPLE = null, PJOB = 0, PBUSY = false, PERR = '';   // 同事名單（不存在裝置上）、第幾次讀（晚到的舊回應不處理）、正在讀、失敗原因
+let ASK = '', GBUSY = false, GERR = '', COPIED = false;   // 誰可以登入：按了還沒確定的選項、正在改、沒改成功的原因、剛按過複製
+let PEOPLE = null, P_DAY = 0, PJOB = 0, PBUSY = false, PERR = '';   // 同事名單（不存在裝置上）、第幾次讀（晚到的舊回應不處理）、正在讀、失敗原因
 
 // 裝置金鑰：同網域其他系統共用；後端各自記錄「這把金鑰是誰」
 const DEVICE_KEY = (() => {
@@ -186,6 +214,7 @@ const ICONS = {
   'folder': '<path d="M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2"/>',
   'users': '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 5a3.2 3.2 0 0 1 0 6.2M17.5 14.8c2.1.6 3.5 2.4 3.5 5.2"/>',
   'truck': '<circle cx="7" cy="17.5" r="2"/><circle cx="17" cy="17.5" r="2"/><path d="M5 17.5H3V6a1 1 0 0 1 1-1h9v12.5M9 17.5h6M19 17.5h2v-6h-8M13 8h5l3 3.5"/>',
+  'list-check': '<path d="m3.5 5.5 1.5 1.5L7.5 4.5M3.5 11.5 5 13l2.5-2.5M3.5 17.5 5 19l2.5-2.5M11 6h9M11 12h9M11 18h9"/>',
   'link': '<path d="M10 14a3.5 3.5 0 0 0 5 0l4-4a3.5 3.5 0 0 0-5-5l-.5.5"/><path d="M14 10a3.5 3.5 0 0 0-5 0l-4 4a3.5 3.5 0 0 0 5 5l.5-.5"/>',
 };
 const icon = (n) => '<span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24">' + (ICONS[n] || ICONS.link) + '</svg></span>';
@@ -212,13 +241,13 @@ let WANT = (() => {
       if (!inLine) history.replaceState(null, '', location.pathname + location.hash);
     }
     const o = JSON.parse(sessionStorage.getItem(WANT_KEY) || 'null');
-    return o && o.v === 'truck' && Date.now() - o.t < 900000 ? { v: o.v, tab: o.tab } : null;
+    return o && /^(truck|people)$/.test(o.v) && Date.now() - o.t < 900000 ? { v: o.v, tab: o.tab } : null;
   } catch (e) { return null; }
 })();
 /** 首頁畫好之後：有那張卡片就打開；卡片已經是最新的還沒有，就算了。 */
 function openWanted(cards, final) {
   if (!WANT || VIEW) return;
-  const st = WANT, has = cards.some((c) => c.view === st.v);
+  const st = WANT, has = st.v === 'people' ? ME.canView : cards.some((c) => c.view === st.v);
   if (!has && !final) return;
   WANT = null; try { sessionStorage.removeItem(WANT_KEY); } catch (e) { /* 無妨 */ }
   if (has) setTimeout(() => { if (ME && !VIEW) go({ v: st.v, tab: st.tab }, true); }, 0);
@@ -226,7 +255,7 @@ function openWanted(cards, final) {
 
 function showLogin(msg, isErr) {
   ME = null; SHOWN = ''; SEQ++; last.clear(); truckForget(); sso.save({}); document.body.classList.remove('viewing');
-  VIEW = null; PEOPLE = null; PJOB++; PBUSY = false; PERR = ''; H_BUSY = false; H_ERR = false; H_NOW = null;
+  VIEW = null; PEOPLE = null; PJOB++; PBUSY = false; PERR = ''; ASK = ''; GBUSY = false; GERR = ''; H_BACK = 0; H_BUSY = false; H_ERR = false; H_NOW = null;
   $('logout').style.display = 'none'; $('who').textContent = '';
   if (inLine) {
     const q = new URLSearchParams(location.search); q.set('openExternalBrowser', '1');
@@ -342,8 +371,44 @@ function ssoLogout() {
     .then((r) => r.json()).then((o) => (o && o.ok ? s.title : ''), () => ''))).then((x) => x.filter(Boolean));
 }
 
+/* ---------------- 檢查表 ----------------
+   後端只給「最近一次是哪天、誰填的」，今天填了沒在這裡照現在的日期判斷：畫面留到隔天時，才不會把昨天的「今天已填」當成今天的。 */
+const twNow = () => new Date(Date.now() + 8 * 3600000);   // 台灣時間，只能用 getUTC…() 讀
+const dayNo = () => Math.floor(twNow() / 86400000);        // 今天是 1970/1/1 起第幾天
+const dayMD = (n) => { const d = new Date(n * 86400000); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate(); };
+/** 一張表現在的狀況：s 主要的字、by 下面的小字、c 顏色（ok 填了、no 要注意、空白 平常）。 */
+function checkState(r) {
+  const now = twNow(), has = typeof r.day === 'number', before = has ? '上次 ' + dayMD(r.day) : '還沒有紀錄';
+  const done = (when) => ({ s: when + ' 已填' + (r.bad ? '，有異常' : ''), by: r.who || '', c: r.bad ? 'no' : 'ok' });
+  if (r.every === 'day') {
+    if (has && r.day === dayNo()) return done('今天' + (r.hm ? ' ' + r.hm : ''));
+    return now.getUTCDay() % 6 ? { s: '今天還沒填', by: before, c: 'no' } : { s: before, by: r.who || '', c: '' };   // 星期六、日不提醒
+  }
+  const ym = (d) => d.getUTCFullYear() * 12 + d.getUTCMonth(), cur = ym(now), seen = has ? ym(new Date(r.day * 86400000)) : 0;
+  if (has && seen >= cur) return done(dayMD(r.day));
+  if (has && seen < cur - 1) return { s: ((cur - 1) % 12 + 1) + ' 月沒有紀錄', by: before, c: 'no' };
+  return now.getUTCDate() >= (r.from || 1) ? { s: (cur % 12 + 1) + ' 月還沒填', by: before, c: 'no' } : { s: before, by: r.who || '', c: '' };
+}
+function checkCard(c) {
+  let html = '<section class="pane chk"><div class="hd">' + icon(c.icon) + '<span>' + esc(c.title) + '</span></div>';
+  c.rows.forEach((r) => {
+    if (r.h) { html += '<h3>' + esc(r.h) + '</h3>'; return; }
+    const st = checkState(r), u = safeUrl(r.url), inner = '<span>' + esc(r.t) + '</span><b class="' + st.c + '">' + esc(st.s) + (st.by ? '<small>' + esc(st.by) + '</small>' : '') + '</b><span class="go" aria-hidden="true">›</span>';
+    if (u) html += '<a href="' + esc(u) + '" data-form="' + esc(u) + '" data-n="' + esc(r.n) + '" data-d="' + esc(r.d) + '" target="_blank" rel="noopener">' + inner + '</a>';
+  });
+  return html + '</section>';
+}
+/** 點開表單：先帶入自己的姓名和今天的日期。看同事的入口時不帶，不能用他的名字填。 */
+$('app').addEventListener('click', (ev) => {
+  const a = ev.target.closest('a[data-form]');
+  if (!a) return;
+  const n = a.dataset.n, d = a.dataset.d;
+  a.href = a.dataset.form + (!VIEW && ME && /^\d{5,12}$/.test(n) && /^\d{5,12}$/.test(d) ? '?usp=pp_url&entry.' + n + '=' + encodeURIComponent(ME.name) + '&entry.' + d + '=' + twNow().toISOString().slice(0, 10) : '');
+  if (!VIEW) { H_BACK = 2; try { sessionStorage.setItem(BACK_KEY, String(Date.now())); } catch (e) { /* 無妨 */ } }
+});
+
 /* ---------------- 首頁 ---------------- */
-const sig = (d) => JSON.stringify([d.name, d.cards, d.failed || [], !!d.canView]);
+const sig = (d) => JSON.stringify([dayNo(), d.name, d.cards, d.failed || [], !!d.canView, d.gate || '']);
 // 要不要存在這台裝置：有系統讀不到時不存，免得下次打開少卡片；先給的舊名單裡還沒有他（剛加進來的人）也不存
 const savable = (d) => !!(d && Array.isArray(d.cards) && !(d.failed && d.failed.length) && (d.cards.length || !d.stale));
 function cardsHtml(cards) {
@@ -351,6 +416,7 @@ function cardsHtml(cards) {
   let html = '', group = null;
   cards.forEach((c) => {
     if (c.group !== group) { group = c.group; html += '<h2>' + esc(group) + '</h2>'; }
+    if (Array.isArray(c.rows)) { html += checkCard(c); return; }
     const u = safeUrl(c.url);
     const inner = icon(c.icon) + '<span class="body"><span class="t">' + esc(c.title) + '</span>' + (c.sub ? '<span class="s' + (c.warn ? ' no' : '') + '">' + esc(c.sub) + '</span>' : '') + '</span>';
     if (c.view === 'truck') html += '<button class="card' + (c.warn ? ' due' : '') + '" type="button" data-view="truck">' + inner + '<span class="go" aria-hidden="true">›</span></button>';
@@ -363,14 +429,14 @@ function render(d) {
   ME = { name: d.name, canView: !!d.canView }; SHOWN = sig(d);
   $('who').textContent = d.name; $('logout').style.display = 'inline-block';
   const cards = Array.isArray(d.cards) ? d.cards : [];
-  let html = d.canView ? '<button class="peek" id="peek" type="button"><svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS.users + '</svg>看同事的入口<span class="go" aria-hidden="true">›</span></button>' : '';
+  let html = d.canView ? '<button class="peek" id="peek" type="button"><svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS.users + '</svg><span>看同事的入口' + (GATE[d.gate] ? '<small>現在可以登入：' + GATE[d.gate].t + '</small>' : '') + '</span><span class="go" aria-hidden="true">›</span></button>' : '';
   if (d.failed && d.failed.length) html += '<p class="warn">有些系統暫時讀不到（' + esc(d.failed.join('、')) + '），等一下再按「重新整理」。</p>';
   html += cardsHtml(cards);
   html += '<p style="margin:18px 0 0"><button class="btn plain" id="reload" type="button">重新整理</button></p>'
     + '<footer><span id="asof"></span><br>剛開通的系統沒有出現時，請按「重新整理」<br>版本 ' + esc(VERSION) + '</footer>';
   $('app').innerHTML = '<p class="warn" id="stale" hidden></p>' + html;
   $('reload').onclick = () => boot(null, true);
-  if ($('peek')) $('peek').onclick = () => { LIST_Y = 0; go({ v: 'people' }, true); };
+  if ($('peek')) $('peek').onclick = () => { LIST_Y = 0; ASK = ''; GERR = ''; COPIED = false; go({ v: 'people' }, true); };
 }
 /** 資料時間、重新整理按鈕、更新失敗的說明。首頁、名單、同事畫面共用，畫面上沒有的就略過。 */
 function status(d, busy, err) {
@@ -381,20 +447,21 @@ function status(d, busy, err) {
 }
 /** 讀自己的卡片。given＝登入時已經帶回來的；byHand＝自己按重新整理（一定重讀）。後端標 stale＝先給的是上次讀到的，畫出來後再叫它在背景重讀一次。 */
 function boot(given, byHand) {
-  const my = ++SEQ, away = AWAY, reread = byHand ? 'now' : 'fresh'; H_BUSY = true; H_ERR = false;
+  const my = ++SEQ, away = AWAY, reread = byHand ? 'now' : H_BACK ? 'back' : 'fresh', next = reread === 'back' ? 'fresh' : reread; H_BUSY = true; H_ERR = false;
+  if (H_BACK) { H_BACK--; try { sessionStorage.removeItem(BACK_KEY); } catch (e) { /* 無妨 */ } }
   let old = null;   // 畫面上的那一份：重讀失敗時留著
   const wait = (text) => { SHOWN = ''; $('app').innerHTML = '<p class="muted">' + text + '</p>'; };
   const take = (d, first) => {
     const again = first && !!d.stale;
     // 上次的名單裡沒有他的系統（多半是剛加進來）：等重讀完再說，不要先說「沒有開放給你的系統」
-    if (again && !(d.cards || []).length) { wait('正在讀取你的系統，約 10 秒…'); load(reread); return; }
+    if (again && !(d.cards || []).length) { wait('正在讀取你的系統，約 10 秒…'); load(next); return; }
     if (savable(d)) last.set(d);
     if (sig(d) !== SHOWN) render(d);
     old = H_NOW = d; status(d, again);
-    if (again) load(reread); else { H_BUSY = false; H_AT = Date.now(); }
+    if (again) load(next); else { H_BUSY = false; H_AT = Date.now(); if (H_BACK) setTimeout(comeBack, 6000); }
     openWanted(d.cards || [], !again);
   };
-  const load = (mode) => post('portalHome', [DEVICE_KEY, mode]).then((d) => { if (my === SEQ) take(d, mode === 'quick'); }, (e) => {
+  const load = (mode) => post('portalHome', [DEVICE_KEY, mode]).then((d) => { if (my === SEQ) take(d, mode === 'quick' || mode === 'back'); }, (e) => {
     if (my !== SEQ) return;
     const msg = String(e.message || e); H_BUSY = false; H_ERR = true;
     if (msg.indexOf(REAUTH) >= 0) showLogin(msg.replace(REAUTH, '').replace('請先用 Google 登入。', ''), false);
@@ -412,7 +479,7 @@ function boot(given, byHand) {
 // 分頁一直開著、過一陣子才切回來（手機很常見）：超過 5 分鐘、或上次沒更新成功，就自動再更新一次
 function comeBack() {
   if (document.hidden || !ME) return;
-  if (!VIEW) { if (!H_BUSY && (H_ERR || Date.now() - H_AT > OLD_MS)) boot(); return; }
+  if (!VIEW) { if (!H_BUSY && (H_BACK || H_ERR || Date.now() - H_AT > OLD_MS)) boot(); return; }
   if (VIEW.v === 'truck') { if (!TK.busy && (TK.err || Date.now() - TK.at > OLD_MS)) { truckLoad(TK.d ? 'fresh' : 'quick', false); truckStatus(); } return; }
   if (PBUSY || !(PERR || Date.now() - P_AT > OLD_MS)) return;
   loadPeople(PEOPLE ? 'fresh' : 'quick', false);
@@ -447,13 +514,16 @@ function loadPeople(mode, byHand) {
   const my = ++PJOB, away = AWAY; PBUSY = true; PERR = '';
   post('portalPeople', [DEVICE_KEY, mode]).then((d) => {
     if (my !== PJOB) return;
-    const sg = (x) => JSON.stringify([x.people, x.failed || []]), same = !!PEOPLE && sg(PEOPLE) === sg(d);
+    const sg = (x) => JSON.stringify([x.people, x.failed || [], x.gate || '']), same = !!PEOPLE && P_DAY === dayNo() && sg(PEOPLE) === sg(d);
     PEOPLE = d; PBUSY = false;
+    const ask = !!GERR;   // 剛才改「誰可以登入」沒收到回應：看現在的狀況就知道有沒有改成功
+    if (ask) { const yes = !!d.gate && d.gate.to === ASK; if (yes) ASK = ''; GERR = yes ? '' : '沒有改成功，請再按一次。'; }
     if (mode === 'quick' && d.stale) loadPeople('fresh', false); else P_AT = Date.now();
-    repaint(same);
+    repaint(same); if (ask) drawGate();
   }, (e) => {
     if (my !== PJOB) return;
     PBUSY = false;
+    if (GERR) { GERR = '連不上，不確定有沒有改成功。請按最下面的「重新整理」，看現在是誰可以登入。'; drawGate(); }
     const msg = String(e.message || e);
     if (msg.indexOf(REAUTH) >= 0) { showLogin(msg.replace(REAUTH, '').replace('請先用 Google 登入。', ''), false); return; }
     PERR = msg;
@@ -470,8 +540,62 @@ function repaint(same) {
   const y = window.scrollY; drawView(); window.scrollTo(0, y);
 }
 function drawView() {
+  P_DAY = dayNo();
   const p = VIEW.v === 'person' && PEOPLE && (PEOPLE.people || []).find((x) => x.id === VIEW.id);
   if (p) drawPerson(p); else drawPeople();
+}
+/* 誰可以登入入口：只有看得到同事的人有這一塊，後端每次也會再檢查。按選項 → 說明會發生什麼 → 確定才改。 */
+const GATE = {
+  me: { t: '只有我', s: () => '其他人登入會看到「還在測試」' },
+  drivers: { t: '我和司機', s: (g) => '司機 ' + g.drivers + ' 位，只看得到油耗和走勢' },
+  all: { t: '所有在職同事', s: (g) => g.all + ' 位（含司機），每個人只看得到自己可以用的' },
+};
+function gateAsk(g, to) {
+  if (to === 'me') return ['收回後，同事馬上不能用，已經登入的也會被擋下來。', '收回'];
+  if (to === 'all') return ['開放後，' + g.all + ' 位同事馬上可以登入。' + (g.noMail ? '另外 ' + g.noMail + ' 位沒有登記 Email，還不能登入。' : ''), '確定開放'];
+  return g.to === 'all' ? ['改成只剩司機可以登入。其他同事馬上不能用，已經登入的也會被擋下來。', '只留司機'] : ['開放後，' + g.drivers + ' 位司機馬上可以登入。其他同事還是不行。', '確定開放'];
+}
+const gateText = (to) => (to === 'drivers' ? '員工入口，可以看大貨車油耗：' : '員工入口，你可以用的系統都在這裡：') + '\n' + location.origin + location.pathname + '?openExternalBrowser=1' + (to === 'drivers' ? '&open=truck' : '')
+  + '\n第一次打開請按「用 Google 登入」，選公司登記的 Google 帳號。';
+function drawGate() {
+  const el = $('gate'), g = PEOPLE && PEOPLE.gate;
+  if (!el || !g || !GATE[g.to]) return;
+  let html = '<h2>誰可以登入入口</h2><section class="pane who" role="radiogroup" aria-label="誰可以登入入口">';
+  Object.keys(GATE).forEach((k) => {
+    html += '<button type="button" role="radio" aria-checked="' + (g.to === k) + '" data-gate="' + k + '"' + (GBUSY ? ' disabled' : '') + '><i aria-hidden="true"></i><span><span class="rt">' + GATE[k].t + '</span><span class="rs">' + esc(GATE[k].s(g)) + '</span></span></button>';
+    if (ASK === k) {
+      const a = gateAsk(g, k);
+      html += '<div class="ask"><p>' + esc(a[0]) + '</p>' + (GERR ? '<p><b>' + esc(GERR) + '</b></p>' : '') + '<div class="pair"><button class="btn" id="gok" type="button"' + (GBUSY ? ' disabled' : '') + '>' + (GBUSY ? '更改中…' : a[1]) + '</button><button class="btn plain" id="gno" type="button"' + (GBUSY ? ' disabled' : '') + '>取消</button></div></div>';
+    } else if (!ASK && g.to === k && k !== 'me') {
+      html += '<div><p>已經開放。把這段傳給' + (k === 'drivers' ? '司機' : '同事') + '：</p><p class="msg" id="gmsg">' + esc(gateText(k)) + '</p><button class="btn plain" id="gcopy" type="button">' + (COPIED ? '已複製，到 LINE 貼上' : '複製這段文字') + '</button></div>';
+    }
+  });
+  el.innerHTML = html + '</section>';
+  el.querySelectorAll('[data-gate]').forEach((b) => { b.onclick = () => { ASK = b.dataset.gate === g.to ? '' : b.dataset.gate; GERR = ''; drawGate(); }; });
+  if ($('gok')) $('gok').onclick = () => setGate(ASK);
+  if ($('gno')) $('gno').onclick = () => { ASK = ''; GERR = ''; drawGate(); };
+  if ($('gcopy')) $('gcopy').onclick = () => {
+    const ok = () => { COPIED = true; drawGate(); };
+    const old = () => { const r = document.createRange(), s = getSelection(); r.selectNodeContents($('gmsg')); s.removeAllRanges(); s.addRange(r); try { if (document.execCommand('copy')) ok(); } catch (e) { /* 已經選起來，自己按複製 */ } };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(gateText(g.to)).then(ok, old); else old();
+  };
+}
+function setGate(to) {
+  GBUSY = true; GERR = ''; COPIED = false; PJOB++; PBUSY = false; drawGate(); status(PEOPLE, false);   // 正在路上的重讀作廢，免得蓋掉改完的結果
+  post('portalOpen', [DEVICE_KEY, to]).then((d) => {
+    GBUSY = false; ASK = ''; PJOB++; PBUSY = false; PERR = ''; PEOPLE = d; P_AT = Date.now();
+    const l = last.get(); if (l) { l.gate = to; last.set(l); } if (H_NOW) H_NOW.gate = to;
+    if (d.stale) loadPeople('fresh', false);
+    repaint(false);
+  }, (e) => {
+    const msg = String(e.message || e); GBUSY = false;
+    if (msg.indexOf(REAUTH) >= 0) {   // 太久沒登入：登入完直接回到這一頁
+      showLogin(msg.replace(REAUTH, ''), false); WANT = { v: 'people', tab: '' };
+      try { sessionStorage.setItem(WANT_KEY, JSON.stringify({ t: Date.now(), v: 'people', tab: '' })); } catch (x) { /* 無妨 */ }
+      return;
+    }
+    GERR = '沒有收到回應（' + msg + '），正在確認有沒有改成功…'; drawGate(); loadPeople('quick', false);
+  });
 }
 const backBtn = (text) => '<button class="back" id="vback" type="button">‹ ' + text + '</button>';
 function drawPeople() {
@@ -486,8 +610,7 @@ function drawPeople() {
   const list = PEOPLE.people || [];
   html += '<p class="warn" id="stale" hidden></p>';
   if (PEOPLE.failed && PEOPLE.failed.length) html += '<p class="warn">有些系統暫時讀不到（' + esc(PEOPLE.failed.join('、')) + '），先用上次讀到的。</p>';
-  if (list.some((p) => p.email && !p.open)) html += '<p class="warn">' + (PEOPLE.openTo ? '入口目前只開放給' + esc(PEOPLE.openTo) + '，其他同事' : '入口還沒開放，同事') + '現在登入會看到「還在測試」。下面是開放後會看到的內容。</p>';
-  html += '<h2>選一位同事（' + list.length + ' 人）</h2>';
+  html += '<div id="gate"></div><h2>看他們的入口（' + list.length + ' 人）</h2>' + (list.some((p) => p.email && !p.open) ? '<p class="lead">還不能登入的人，點進去是開放後會看到的內容。</p>' : '');
   list.forEach((p) => {
     const has = p.cards.length > 0, sub = (has ? p.cards.length + ' 張卡片' : '沒有卡片') + '｜' + (!p.email ? '沒有登記 Email，不能登入' : p.used ? '上次使用 ' + p.used : '還沒登入過');
     const chase = has && (!p.email || (p.open && !p.used));   // 要追的人才標橘色：有卡片，卻不能登入或還沒登入過
@@ -497,6 +620,7 @@ function drawPeople() {
   html += '<p style="margin:18px 0 0"><button class="btn plain" id="reload" type="button">重新整理</button></p><footer><span id="asof"></span><br>剛改的權限，按「重新整理」就是最新的<br>上次使用的時間最多晚 6 小時更新<br>版本 ' + esc(VERSION) + '</footer>';
   $('app').innerHTML = html;
   $('vback').onclick = () => history.back(); $('reload').onclick = () => { loadPeople('now', true); status(PEOPLE, true); };
+  drawGate();
   $('app').querySelectorAll('[data-id]').forEach((b) => { b.onclick = () => { LIST_Y = window.scrollY; go({ v: 'person', id: b.dataset.id }, true); }; });
   status(PEOPLE, PBUSY, PERR);
 }
