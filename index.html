@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Version: 2026.12.31_14.40 -->
+<!-- Version: 2026.12.31_19.37 -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
@@ -118,16 +118,23 @@ h2.tt{font-size:22px;font-weight:700;color:var(--ink);margin:2px 2px 4px}
 .leg[aria-pressed=true]{background:color-mix(in srgb,var(--brand) 12%,transparent)}
 .leg.off span,.leg.off b{font-weight:400;color:var(--sub)}
 .tip{margin:2px 2px 0;font-size:14px;line-height:1.6;color:var(--sub)}
-/* 檢查表 */
-.chk .hd{display:flex;align-items:center;gap:14px;padding:13px 14px;font-size:17px;font-weight:600;line-height:1.35}
+/* 檢查表：按上面那一塊收起來或打開。.st 是收起來時才看得到的狀況 */
+.chk .hd{display:flex;align-items:center;gap:14px;width:100%;min-height:68px;font:inherit;color:inherit;text-align:left;background:transparent;border:0;padding:13px 14px}
+.chk .hd>span+span{flex:1;min-width:0}
+.chk .t,.chk .s,.chk .st{display:block;font-size:17px;font-weight:600;line-height:1.35}
+.chk .s{font-size:14px;font-weight:400;line-height:1.45;color:var(--sub);margin-top:2px}
+.chk .st{font-size:15px;margin-top:4px}
+.chk .hd>svg{flex:none;width:22px;height:22px;stroke:var(--sub);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.chk .hd[aria-expanded=true]>svg{transform:rotate(180deg)}
+.chk .hd[aria-expanded=true] .st{display:none}
 .chk h3{margin:0;padding:8px 14px 2px;font-size:14px;font-weight:600;color:var(--sub);border-top:1px solid var(--line)}
 .chk a{display:flex;align-items:center;gap:10px;min-height:56px;padding:6px 14px;color:inherit;text-decoration:none}
 .chk a+a{border-top:1px solid var(--line)}
 .chk a>span:first-child{flex:1;min-width:0;font-size:17px;font-weight:600}
 .chk a>b{text-align:right;font-size:16px;font-weight:600;line-height:1.35}
 .chk a small{display:block;font-size:14px;font-weight:400;color:var(--sub)}
-.chk b.ok{color:var(--brand)}
-.chk b.no{color:var(--warn)}
+.chk .ok{color:var(--brand)}
+.chk .no{color:var(--warn)}
 .chk .go{flex:none;color:var(--sub);font-size:20px}
 /* 誰可以登入 */
 .who>*+*{border-top:1px solid var(--line)}
@@ -152,9 +159,9 @@ a.lnk{color:var(--brand)}
 <!-- 改 config.js 時要一起換 v= 後面的版本，不然瀏覽器會用舊的設定檔最多 10 分鐘 -->
 <script src="config.js?v=2026.12.30_18.44"></script>
 <script>
-// Version: 2026.12.31_14.40
+// Version: 2026.12.31_19.37
 const CFG = window.PORTAL_CONFIG || {};
-const VERSION = '2026.12.31_14.40';
+const VERSION = '2026.12.31_19.37';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const REAUTH = '[需要重新驗證]';
@@ -376,10 +383,10 @@ function ssoLogout() {
 const twNow = () => new Date(Date.now() + 8 * 3600000);   // 台灣時間，只能用 getUTC…() 讀
 const dayNo = () => Math.floor(twNow() / 86400000);        // 今天是 1970/1/1 起第幾天
 const dayMD = (n) => { const d = new Date(n * 86400000); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate(); };
-/** 一張表現在的狀況：s 主要的字、by 下面的小字、c 顏色（ok 填了、no 要注意、空白 平常）。 */
+/** 一張表現在的狀況：s 主要的字、by 下面的小字、c 顏色（ok 填了、no 要注意、空白 平常）、bad 填了但有異常。 */
 function checkState(r) {
   const now = twNow(), has = typeof r.day === 'number', before = has ? '上次 ' + dayMD(r.day) : '還沒有紀錄';
-  const done = (when) => ({ s: when + ' 已填' + (r.bad ? '，有異常' : ''), by: r.who || '', c: r.bad ? 'no' : 'ok' });
+  const done = (when) => ({ s: when + ' 已填' + (r.bad ? '，有異常' : ''), by: r.who || '', c: r.bad ? 'no' : 'ok', bad: !!r.bad });
   if (r.every === 'day') {
     if (has && r.day === dayNo()) return done('今天' + (r.hm ? ' ' + r.hm : ''));
     return now.getUTCDay() % 6 ? { s: '今天還沒填', by: before, c: 'no' } : { s: before, by: r.who || '', c: '' };   // 星期六、日不提醒
@@ -389,15 +396,36 @@ function checkState(r) {
   if (has && seen < cur - 1) return { s: ((cur - 1) % 12 + 1) + ' 月沒有紀錄', by: before, c: 'no' };
   return now.getUTCDate() >= (r.from || 1) ? { s: (cur % 12 + 1) + ' 月還沒填', by: before, c: 'no' } : { s: before, by: r.who || '', c: '' };
 }
+/** 收起來時的狀況：哪幾張還沒填、哪幾張有異常；每天的今天都填了，就說填了哪幾張。沒有要填的日子（例如星期日）不寫。 */
+function checkSum(rows) {
+  const say = {}, daily = [], name = (r) => String(r.t).replace(/（[^）]*）/g, '');
+  rows.filter((r) => !r.h && safeUrl(r.url)).forEach((r) => {
+    const st = checkState(r), k = st.bad ? '有異常' : st.c === 'no' ? st.s : '', list = k && (say[k] = say[k] || []);
+    if (list && list.indexOf(name(r)) < 0) list.push(name(r));
+    if (r.every === 'day') daily.push(r);
+  });
+  const no = Object.keys(say), all = !no.length && daily.length && daily.every((r) => r.day === dayNo());
+  return no.map((k) => '<span class="st no">' + esc(k + '：' + say[k].join('、')) + '</span>').join('') + (all ? '<span class="st ok">' + esc('今天填了：' + daily.map(name).join('、')) + '</span>' : '');
+}
+// 收起來還是打開：記在這台裝置，下次照舊。沒有按過就是收起來
+const FOLD_KEY = 'portalFold_v1';
+let OPENED = false;
+try { OPENED = localStorage.getItem(FOLD_KEY) === 'open'; } catch (e) { /* 當作沒按過 */ }
 function checkCard(c) {
-  let html = '<section class="pane chk"><div class="hd">' + icon(c.icon) + '<span>' + esc(c.title) + '</span></div>';
+  let html = '<section class="pane chk"><button class="hd" type="button" data-fold aria-expanded="' + OPENED + '">' + icon(c.icon) + '<span><span class="t">' + esc(c.title) + '</span>' + (c.sub ? '<span class="s">' + esc(c.sub) + '</span>' : '') + checkSum(c.rows) + '</span>' + SV.down + '</button><div' + (OPENED ? '' : ' hidden') + '>';
   c.rows.forEach((r) => {
     if (r.h) { html += '<h3>' + esc(r.h) + '</h3>'; return; }
     const st = checkState(r), u = safeUrl(r.url), inner = '<span>' + esc(r.t) + '</span><b class="' + st.c + '">' + esc(st.s) + (st.by ? '<small>' + esc(st.by) + '</small>' : '') + '</b><span class="go" aria-hidden="true">›</span>';
     if (u) html += '<a href="' + esc(u) + '" data-form="' + esc(u) + '" data-n="' + esc(r.n) + '" data-d="' + esc(r.d) + '" target="_blank" rel="noopener">' + inner + '</a>';
   });
-  return html + '</section>';
+  return html + '</div></section>';
 }
+$('app').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-fold]');
+  if (!b) return;
+  OPENED = !OPENED; b.setAttribute('aria-expanded', OPENED); b.nextElementSibling.hidden = !OPENED;
+  try { localStorage.setItem(FOLD_KEY, OPENED ? 'open' : 'shut'); } catch (e) { /* 存不了就只記到關掉這一頁 */ }
+});
 /** 點開表單：先帶入自己的姓名和今天的日期。看同事的入口時不帶，不能用他的名字填。 */
 $('app').addEventListener('click', (ev) => {
   const a = ev.target.closest('a[data-form]');
