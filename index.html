@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Version: 2026.12.31_19.37 -->
+<!-- Version: 2027.01.01_00.20 -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
@@ -118,7 +118,7 @@ h2.tt{font-size:22px;font-weight:700;color:var(--ink);margin:2px 2px 4px}
 .leg[aria-pressed=true]{background:color-mix(in srgb,var(--brand) 12%,transparent)}
 .leg.off span,.leg.off b{font-weight:400;color:var(--sub)}
 .tip{margin:2px 2px 0;font-size:14px;line-height:1.6;color:var(--sub)}
-/* 檢查表：按上面那一塊收起來或打開。.st 是收起來時才看得到的狀況 */
+/* 檢查表、使用手冊：按上面那一塊收起來或打開。.st 是收起來時才看得到的狀況 */
 .chk .hd{display:flex;align-items:center;gap:14px;width:100%;min-height:68px;font:inherit;color:inherit;text-align:left;background:transparent;border:0;padding:13px 14px}
 .chk .hd>span+span{flex:1;min-width:0}
 .chk .t,.chk .s,.chk .st{display:block;font-size:17px;font-weight:600;line-height:1.35}
@@ -129,7 +129,7 @@ h2.tt{font-size:22px;font-weight:700;color:var(--ink);margin:2px 2px 4px}
 .chk .hd[aria-expanded=true] .st{display:none}
 .chk h3{margin:0;padding:8px 14px 2px;font-size:14px;font-weight:600;color:var(--sub);border-top:1px solid var(--line)}
 .chk a{display:flex;align-items:center;gap:10px;min-height:56px;padding:6px 14px;color:inherit;text-decoration:none}
-.chk a+a{border-top:1px solid var(--line)}
+.chk a+a,.man a{border-top:1px solid var(--line)}
 .chk a>span:first-child{flex:1;min-width:0;font-size:17px;font-weight:600}
 .chk a>b{text-align:right;font-size:16px;font-weight:600;line-height:1.35}
 .chk a small{display:block;font-size:14px;font-weight:400;color:var(--sub)}
@@ -159,9 +159,9 @@ a.lnk{color:var(--brand)}
 <!-- 改 config.js 時要一起換 v= 後面的版本，不然瀏覽器會用舊的設定檔最多 10 分鐘 -->
 <script src="config.js?v=2026.12.30_18.44"></script>
 <script>
-// Version: 2026.12.31_19.37
+// Version: 2027.01.01_00.20
 const CFG = window.PORTAL_CONFIG || {};
-const VERSION = '2026.12.31_19.37';
+const VERSION = '2027.01.01_00.20';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const REAUTH = '[需要重新驗證]';
@@ -222,6 +222,7 @@ const ICONS = {
   'users': '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 5a3.2 3.2 0 0 1 0 6.2M17.5 14.8c2.1.6 3.5 2.4 3.5 5.2"/>',
   'truck': '<circle cx="7" cy="17.5" r="2"/><circle cx="17" cy="17.5" r="2"/><path d="M5 17.5H3V6a1 1 0 0 1 1-1h9v12.5M9 17.5h6M19 17.5h2v-6h-8M13 8h5l3 3.5"/>',
   'list-check': '<path d="m3.5 5.5 1.5 1.5L7.5 4.5M3.5 11.5 5 13l2.5-2.5M3.5 17.5 5 19l2.5-2.5M11 6h9M11 12h9M11 18h9"/>',
+  'book': '<path d="M12 6.5C10 5 7 4.5 3 5v13.5c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5zM12 6.5V20"/>',
   'link': '<path d="M10 14a3.5 3.5 0 0 0 5 0l4-4a3.5 3.5 0 0 0-5-5l-.5.5"/><path d="M14 10a3.5 3.5 0 0 0-5 0l-4 4a3.5 3.5 0 0 0 5 5l.5-.5"/>',
 };
 const icon = (n) => '<span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24">' + (ICONS[n] || ICONS.link) + '</svg></span>';
@@ -407,12 +408,24 @@ function checkSum(rows) {
   const no = Object.keys(say), all = !no.length && daily.length && daily.every((r) => r.day === dayNo());
   return no.map((k) => '<span class="st no">' + esc(k + '：' + say[k].join('、')) + '</span>').join('') + (all ? '<span class="st ok">' + esc('今天填了：' + daily.map(name).join('、')) + '</span>' : '');
 }
-// 收起來還是打開：記在這台裝置，下次照舊。沒有按過就是收起來
-const FOLD_KEY = 'portalFold_v1';
-let OPENED = false;
-try { OPENED = localStorage.getItem(FOLD_KEY) === 'open'; } catch (e) { /* 當作沒按過 */ }
+// 收起來還是打開：每一種各自記在這台裝置，下次照舊。沒有按過就是收起來
+const FOLD_KEYS = { chk: 'portalFold_v1', man: 'portalFoldMan_v1' }, OPENED = { chk: false, man: false };
+Object.keys(FOLD_KEYS).forEach((k) => { try { OPENED[k] = localStorage.getItem(FOLD_KEYS[k]) === 'open'; } catch (e) { /* 當作沒按過 */ } });
+/** 可以收起來的卡片的上半部。k＝哪一種（FOLD_KEYS）；more＝標題下面另外要顯示的。後面接內容，再接 </div></section>。 */
+const foldTop = (k, c, more) => '<section class="pane chk ' + k + '"><button class="hd" type="button" data-fold="' + k + '" aria-expanded="' + OPENED[k] + '">' + icon(c.icon) + '<span><span class="t">' + esc(c.title) + '</span>' + (c.sub ? '<span class="s">' + esc(c.sub) + '</span>' : '') + more + '</span>' + SV.down + '</button><div' + (OPENED[k] ? '' : ' hidden') + '>';
+/** 使用手冊兩份以上就併成一張可以展開的卡片，放在第一份的位置；只有一份照原樣。手冊＝中控「文件」裡名稱以「使用手冊」開頭的類別。 */
+function packed(cards) {
+  const man = cards.filter((c) => /^使用手冊/.test(String(c.sub || '')) && safeUrl(c.url));
+  if (man.length < 2) return cards;
+  const rows = man.map((c) => ({ t: String(c.title).replace(/(.)手冊$/, '$1'), url: c.url }));
+  const one = { group: man[0].group, icon: 'book', title: '使用手冊', sub: rows.map((r) => r.t).join('、'), manuals: rows };
+  return cards.filter((c) => c === man[0] || man.indexOf(c) < 0).map((c) => (c === man[0] ? one : c));
+}
+function manualCard(c) {
+  return foldTop('man', c, '') + c.manuals.map((r) => '<a href="' + esc(safeUrl(r.url)) + '" target="_blank" rel="noopener"><span>' + esc(r.t) + '</span><span class="go" aria-hidden="true">›</span></a>').join('') + '</div></section>';
+}
 function checkCard(c) {
-  let html = '<section class="pane chk"><button class="hd" type="button" data-fold aria-expanded="' + OPENED + '">' + icon(c.icon) + '<span><span class="t">' + esc(c.title) + '</span>' + (c.sub ? '<span class="s">' + esc(c.sub) + '</span>' : '') + checkSum(c.rows) + '</span>' + SV.down + '</button><div' + (OPENED ? '' : ' hidden') + '>';
+  let html = foldTop('chk', c, checkSum(c.rows));
   c.rows.forEach((r) => {
     if (r.h) { html += '<h3>' + esc(r.h) + '</h3>'; return; }
     const st = checkState(r), u = safeUrl(r.url), inner = '<span>' + esc(r.t) + '</span><b class="' + st.c + '">' + esc(st.s) + (st.by ? '<small>' + esc(st.by) + '</small>' : '') + '</b><span class="go" aria-hidden="true">›</span>';
@@ -423,8 +436,9 @@ function checkCard(c) {
 $('app').addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-fold]');
   if (!b) return;
-  OPENED = !OPENED; b.setAttribute('aria-expanded', OPENED); b.nextElementSibling.hidden = !OPENED;
-  try { localStorage.setItem(FOLD_KEY, OPENED ? 'open' : 'shut'); } catch (e) { /* 存不了就只記到關掉這一頁 */ }
+  const k = b.dataset.fold, on = OPENED[k] = !OPENED[k];
+  b.setAttribute('aria-expanded', on); b.nextElementSibling.hidden = !on;
+  try { localStorage.setItem(FOLD_KEYS[k], on ? 'open' : 'shut'); } catch (e) { /* 存不了就只記到關掉這一頁 */ }
 });
 /** 點開表單：先帶入自己的姓名和今天的日期。看同事的入口時不帶，不能用他的名字填。 */
 $('app').addEventListener('click', (ev) => {
@@ -442,8 +456,9 @@ const savable = (d) => !!(d && Array.isArray(d.cards) && !(d.failed && d.failed.
 function cardsHtml(cards) {
   if (!cards.length) return '<div class="box"><p style="margin:0">目前沒有開放給你的系統。</p><p class="muted" style="margin-bottom:0">需要使用時，請跟管理者說。</p></div>';
   let html = '', group = null;
-  cards.forEach((c) => {
+  packed(cards).forEach((c) => {
     if (c.group !== group) { group = c.group; html += '<h2>' + esc(group) + '</h2>'; }
+    if (c.manuals) { html += manualCard(c); return; }
     if (Array.isArray(c.rows)) { html += checkCard(c); return; }
     const u = safeUrl(c.url);
     const inner = icon(c.icon) + '<span class="body"><span class="t">' + esc(c.title) + '</span>' + (c.sub ? '<span class="s' + (c.warn ? ' no' : '') + '">' + esc(c.sub) + '</span>' : '') + '</span>';
@@ -640,7 +655,7 @@ function drawPeople() {
   if (PEOPLE.failed && PEOPLE.failed.length) html += '<p class="warn">有些系統暫時讀不到（' + esc(PEOPLE.failed.join('、')) + '），先用上次讀到的。</p>';
   html += '<div id="gate"></div><h2>看他們的入口（' + list.length + ' 人）</h2>' + (list.some((p) => p.email && !p.open) ? '<p class="lead">還不能登入的人，點進去是開放後會看到的內容。</p>' : '');
   list.forEach((p) => {
-    const has = p.cards.length > 0, sub = (has ? p.cards.length + ' 張卡片' : '沒有卡片') + '｜' + (!p.email ? '沒有登記 Email，不能登入' : p.used ? '上次使用 ' + p.used : '還沒登入過');
+    const has = p.cards.length > 0, sub = (has ? packed(p.cards).length + ' 張卡片' : '沒有卡片') + '｜' + (!p.email ? '沒有登記 Email，不能登入' : p.used ? '上次使用 ' + p.used : '還沒登入過');
     const chase = has && (!p.email || (p.open && !p.used));   // 要追的人才標橘色：有卡片，卻不能登入或還沒登入過
     html += '<button class="card" type="button" data-id="' + esc(p.id) + '"><span class="body"><span class="t">' + esc(p.name) + ' <small>' + esc([p.id, p.site].filter(Boolean).join('・')) + '</small></span>'
       + '<span class="s' + (chase ? ' no' : '') + '">' + esc(sub) + '</span></span><span class="go" aria-hidden="true">›</span></button>';
