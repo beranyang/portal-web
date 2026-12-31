@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Version: 2026.12.30_21.24 -->
+<!-- Version: 2026.12.31_10.05 -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
@@ -36,6 +36,8 @@ a.card:active{transform:scale(.99);background:var(--bg)}
 .box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 16px}
 .muted{color:var(--sub);font-size:15px}
 .err{color:var(--err)}
+.card.due{border-color:color-mix(in srgb,var(--warn) 55%,var(--line))}
+.card.due .ic{background:var(--warn-bg);color:var(--warn)}
 .warn{background:var(--warn-bg);color:var(--warn);border-radius:12px;padding:10px 14px;font-size:15px;margin:0 0 14px}
 /* 看同事的入口 */
 .peek{display:flex;align-items:center;gap:10px;width:100%;font:inherit;font-size:16px;font-weight:600;color:var(--brand);background:transparent;border:1px solid var(--line);border-radius:12px;padding:10px 14px;min-height:48px;margin:0 0 6px;text-align:left}
@@ -49,6 +51,66 @@ a.card:active{transform:scale(.99);background:var(--bg)}
 .vbar b{display:block;font-size:17px}
 body.viewing header{background:#8a5200;color:#fff}
 @media (prefers-color-scheme:dark){body.viewing header{background:#ffc078;color:#2b1a00}}
+/* 油耗 */
+:root{--dim:#d3dbd9;--t0:#853f13;--t1:#0f825e;--t2:#f15cad;--t3:#503ead;--t4:#188ceb;--t5:#b48b39}
+@media (prefers-color-scheme:dark){:root{--dim:#3a4a46;--t0:#c2460d;--t1:#067f5c;--t2:#e266a7;--t3:#8151db;--t4:#4c9deb;--t5:#b79400}}
+.nb{display:inline-block}
+h2.tt{font-size:22px;font-weight:700;color:var(--ink);margin:2px 2px 4px}
+.fresh{display:flex;gap:8px;align-items:flex-start;margin:0 2px 14px;font-size:15px;color:var(--sub)}
+.fresh svg,.state svg{flex:none;width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.fresh svg{color:var(--brand)}
+.duebox b{display:block;font-size:17px;line-height:1.45}
+.duebox .btn{margin-top:10px;font-size:17px;min-height:48px;padding:11px;color:inherit;border-color:currentColor}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;background:var(--line);border-radius:12px;padding:4px;margin:0 0 14px}
+.seg button{font:inherit;font-size:17px;font-weight:600;min-height:44px;border:0;border-radius:9px;background:transparent;color:var(--ink)}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--brand)}
+.chips{display:flex;gap:8px;margin:0 0 12px}
+.chips button{font:inherit;font-size:15px;font-weight:600;min-height:44px;padding:0 18px;border:1px solid var(--line);border-radius:22px;background:var(--card);color:var(--brand)}
+.chips button[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+.pane{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin:0 0 12px}
+.sum{padding:16px}
+.sum h3,.lead b{margin:0;font-size:16px;font-weight:600;line-height:1.5}
+.lead{margin:0 2px 10px;font-size:15px;color:var(--sub)}
+.lead b{display:block;font-size:17px;color:var(--ink)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;margin-top:10px}
+.two small{display:block;font-size:15px;color:var(--sub)}
+.two .big{font-size:clamp(24px,7.6vw,30px);font-weight:700;line-height:1.25;font-variant-numeric:tabular-nums}
+.two .big em{font-size:15px;font-weight:400;font-style:normal;color:var(--sub);margin-left:5px}
+.two .val{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.state{display:flex;align-items:center;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:16px;font-weight:600;color:var(--brand)}
+.state.bad{color:var(--err)}
+.row+.row,.leg,.when{border-top:1px solid var(--line)}
+.row>button{display:block;width:100%;font:inherit;color:inherit;background:transparent;border:0;padding:12px 10px 12px 14px;text-align:left}
+.r1{display:flex;align-items:center;gap:6px}
+.r1>span:first-child{flex:1;min-width:0}
+.rt{display:block;font-size:18px;font-weight:600;line-height:1.35}
+.rs{display:block;font-size:15px;line-height:1.45;color:var(--sub)}
+.rs b{font-weight:600;color:var(--ink)}
+.rs b.up{color:var(--brand)}
+.rs b.dn{color:var(--err)}
+.rv{font-size:27px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.r1 svg{flex:none;width:22px;height:22px;stroke:var(--sub);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.row>button[aria-expanded=true] svg{transform:rotate(180deg)}
+.bar{display:block;height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:9px 4px 1px 0}
+.bar i{display:block;height:6px;border-radius:3px;background:var(--brand)}
+.bar.bad i{background:var(--err)}
+.more{border-top:1px solid var(--line);padding:14px}
+.more h3{margin:0 0 6px;font-size:15px;font-weight:600}
+.plot{padding:12px 14px 8px}
+.plot p{margin:0 0 4px;font-size:15px;color:var(--sub)}
+.plot svg,.more>svg{display:block;width:100%;height:auto}
+#tsvg{touch-action:pan-y;cursor:crosshair}
+.plot text,.more>svg text{font-size:13px;fill:var(--sub)}
+.when{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 14px;margin:0;font-size:15px;font-weight:600}
+.when span{flex:1;min-width:0}
+.when button{font:inherit;font-size:15px;color:var(--brand);background:none;border:0;min-height:44px;padding:0 0 0 10px}
+.leg{display:flex;align-items:center;gap:12px;width:100%;min-height:46px;padding:6px 14px;font:inherit;color:inherit;background:transparent;border-width:1px 0 0;border-style:solid;text-align:left}
+.leg svg{flex:none;width:24px;height:6px}
+.leg span{flex:1;min-width:0;font-size:17px;font-weight:600}
+.leg b{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
+.leg[aria-pressed=true]{background:color-mix(in srgb,var(--brand) 12%,transparent)}
+.leg.off span,.leg.off b{font-weight:400;color:var(--sub)}
+.tip{margin:2px 2px 0;font-size:14px;line-height:1.6;color:var(--sub)}
 footer{color:var(--sub);font-size:13px;text-align:center;margin-top:22px}
 a.lnk{color:var(--brand)}
 </style>
@@ -59,9 +121,9 @@ a.lnk{color:var(--brand)}
 <!-- 改 config.js 時要一起換 v= 後面的版本，不然瀏覽器會用舊的設定檔最多 10 分鐘 -->
 <script src="config.js?v=2026.12.30_18.44"></script>
 <script>
-// Version: 2026.12.30_21.24
+// Version: 2026.12.31_10.05
 const CFG = window.PORTAL_CONFIG || {};
-const VERSION = '2026.12.30_21.24';
+const VERSION = '2026.12.31_10.05';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const REAUTH = '[需要重新驗證]';
@@ -74,7 +136,9 @@ let H_AT = 0, H_BUSY = false, H_ERR = false;       // 首頁：上次更新成�
 let H_NOW = null;                                  // 首頁目前的內容（有系統讀不到時不存在裝置上，重新整理時先留著它）
 let P_AT = 0;                                      // 同事名單：上次更新成功的時間
 let AWAY = 0;                                      // 切到背景的次數
-let VIEW = null;  // 正在看：null 自己的入口、{v:'people'} 同事名單、{v:'person',id} 某位同事
+let VIEW = null;  // 正在看：null 自己的入口、{v:'people'} 同事名單、{v:'person',id} 某位同事、{v:'truck'} 油耗、{v:'truck',id} 某位同事會看到的油耗
+// 油耗：who 空白＝自己的，不然是正在看哪位同事會看到的；d 內容、at 上次更新成功的時間；其他是畫面上選了什麼
+const TK = { who: '', d: null, job: 0, busy: false, err: '', at: 0, tab: 'fuel', open: '', range: 'year', only: '', week: null };
 let PEOPLE = null, PJOB = 0, PBUSY = false, PERR = '';   // 同事名單（不存在裝置上）、第幾次讀（晚到的舊回應不處理）、正在讀、失敗原因
 
 // 裝置金鑰：同網域其他系統共用；後端各自記錄「這把金鑰是誰」
@@ -84,14 +148,16 @@ const DEVICE_KEY = (() => {
 })();
 
 // 上次的卡片：打開時先畫出來再背景更新（後端重讀全部名單要 7～10 秒）。登出、登入別人、要重新登入時清掉
-const LAST_KEY = 'portalLast_v1', LAST_MAX_MS = 30 * 86400000;
-const last = {
+const LAST_MAX_MS = 30 * 86400000;
+/** key＝存放的名稱；list＝內容一定要有的那個陣列（沒有就當作沒存過）。 */
+const keep = (key, list) => ({
   get() {
-    try { const o = JSON.parse(localStorage.getItem(LAST_KEY) || 'null'); return o && o.d && Array.isArray(o.d.cards) && Date.now() - o.t < LAST_MAX_MS ? o.d : null; } catch (e) { return null; }
+    try { const o = JSON.parse(localStorage.getItem(key) || 'null'); return o && o.d && Array.isArray(o.d[list]) && Date.now() - o.t < LAST_MAX_MS ? o.d : null; } catch (e) { return null; }
   },
-  set(d) { try { localStorage.setItem(LAST_KEY, JSON.stringify({ t: Date.now(), d: d })); } catch (e) { /* 存不了就每次重讀 */ } },
-  clear() { try { localStorage.removeItem(LAST_KEY); } catch (e) { /* 無妨 */ } },
-};
+  set(d) { try { localStorage.setItem(key, JSON.stringify({ t: Date.now(), d: d })); } catch (e) { /* 存不了就每次重讀 */ } },
+  clear() { try { localStorage.removeItem(key); } catch (e) { /* 無妨 */ } },
+});
+const last = keep('portalLast_v1', 'cards'), tkLast = keep('portalTruck_v1', 'cars');
 
 let WAIT_MS = 60000;   // 最多等這麼久：手機切走再回來時，有時連線斷了卻不會通知，不能一直停在「更新中」
 function post(fn, args) {
@@ -112,6 +178,7 @@ const ICONS = {
   'sun': '<circle cx="12" cy="12" r="4"/><path d="M3 12h1M20 12h1M12 3v1M12 20v1M5.6 5.6l.7.7M17.7 17.7l.7.7M18.4 5.6l-.7.7M6.3 17.7l-.7.7"/>',
   'folder': '<path d="M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2"/>',
   'users': '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 5a3.2 3.2 0 0 1 0 6.2M17.5 14.8c2.1.6 3.5 2.4 3.5 5.2"/>',
+  'truck': '<circle cx="7" cy="17.5" r="2"/><circle cx="17" cy="17.5" r="2"/><path d="M5 17.5H3V6a1 1 0 0 1 1-1h9v12.5M9 17.5h6M19 17.5h2v-6h-8M13 8h5l3 3.5"/>',
   'link': '<path d="M10 14a3.5 3.5 0 0 0 5 0l4-4a3.5 3.5 0 0 0-5-5l-.5.5"/><path d="M14 10a3.5 3.5 0 0 0-5 0l-4 4a3.5 3.5 0 0 0 5 5l.5-.5"/>',
 };
 const icon = (n) => '<span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24">' + (ICONS[n] || ICONS.link) + '</svg></span>';
@@ -128,7 +195,7 @@ const G_TICKET = (() => {
 })();
 
 function showLogin(msg, isErr) {
-  ME = null; SHOWN = ''; SEQ++; last.clear(); sso.save({}); document.body.classList.remove('viewing');
+  ME = null; SHOWN = ''; SEQ++; last.clear(); truckForget(); sso.save({}); document.body.classList.remove('viewing');
   VIEW = null; PEOPLE = null; PJOB++; PBUSY = false; PERR = ''; H_BUSY = false; H_ERR = false; H_NOW = null;
   $('logout').style.display = 'none'; $('who').textContent = '';
   if (inLine) {
@@ -165,7 +232,7 @@ function takeNonce() {
   try { const o = JSON.parse(localStorage.getItem(NONCE_KEY) || '{}'); localStorage.removeItem(NONCE_KEY); return Date.now() - (o.t || 0) < 600000 ? o.n || '' : ''; } catch (e) { return ''; }
 }
 function finishLogin(ticket, isLoginTab) {
-  SHOWN = ''; SEQ++; last.clear(); H_NOW = null; sso.save({});   // 可能換了一個人：其他系統也要重新代辦登入
+  SHOWN = ''; SEQ++; last.clear(); truckForget(); H_NOW = null; sso.save({});   // 可能換了一個人：其他系統也要重新代辦登入
   $('app').innerHTML = '<p class="muted">登入中…</p>';
   post('portalLogin', [ticket, takeNonce(), DEVICE_KEY]).then((r) => {
     if (!r || !r.ok) { showLogin((r && r.message) || '登入失敗', true); return; }
@@ -254,8 +321,9 @@ function cardsHtml(cards) {
   cards.forEach((c) => {
     if (c.group !== group) { group = c.group; html += '<h2>' + esc(group) + '</h2>'; }
     const u = safeUrl(c.url);
-    const inner = icon(c.icon) + '<span class="body"><span class="t">' + esc(c.title) + '</span>' + (c.sub ? '<span class="s">' + esc(c.sub) + '</span>' : '') + '</span>';
-    html += u ? '<a class="card" href="' + esc(u) + '"' + (ssoAdd(c, u) ? ' data-sso="' + esc(c.sso.a) + '"' : '') + ' target="_blank" rel="noopener">' + inner + '<span class="go" aria-hidden="true">›</span></a>'
+    const inner = icon(c.icon) + '<span class="body"><span class="t">' + esc(c.title) + '</span>' + (c.sub ? '<span class="s' + (c.warn ? ' no' : '') + '">' + esc(c.sub) + '</span>' : '') + '</span>';
+    if (c.view === 'truck') html += '<button class="card' + (c.warn ? ' due' : '') + '" type="button" data-view="truck">' + inner + '<span class="go" aria-hidden="true">›</span></button>';
+    else html += u ? '<a class="card" href="' + esc(u) + '"' + (ssoAdd(c, u) ? ' data-sso="' + esc(c.sso.a) + '"' : '') + ' target="_blank" rel="noopener">' + inner + '<span class="go" aria-hidden="true">›</span></a>'
               : '<div class="card note">' + inner + '</div>';
   });
   return html;
@@ -313,6 +381,7 @@ function boot(given, byHand) {
 function comeBack() {
   if (document.hidden || !ME) return;
   if (!VIEW) { if (!H_BUSY && (H_ERR || Date.now() - H_AT > OLD_MS)) boot(); return; }
+  if (VIEW.v === 'truck') { if (!TK.busy && (TK.err || Date.now() - TK.at > OLD_MS)) { truckLoad(TK.d ? 'fresh' : 'quick', false); truckStatus(); } return; }
   if (PBUSY || !(PERR || Date.now() - P_AT > OLD_MS)) return;
   loadPeople(PEOPLE ? 'fresh' : 'quick', false);
   if (PEOPLE) status(PEOPLE, true); else drawPeople();
@@ -328,16 +397,18 @@ try { history.scrollRestoration = 'manual'; } catch (e) { /* 無妨 */ }
 function go(st, push) {
   if (push) history.pushState(st, '');
   VIEW = st;
-  document.body.classList.toggle('viewing', !!st);
+  document.body.classList.toggle('viewing', !!st && (st.v !== 'truck' || !!st.id));   // 橘色標題＝正在看同事的
   window.scrollTo(0, 0);
   if (!st) { SHOWN = ''; boot(); return; }
   SEQ++; SHOWN = '';   // 首頁晚到的回應不要蓋掉這個畫面
+  if (st.v === 'truck') { truckOpen(st.id || ''); return; }
   // 讀過就先畫，從首頁進來時再背景更新一次
   if (!PBUSY && (!PEOPLE || (push && st.v === 'people'))) loadPeople(PEOPLE ? 'fresh' : 'quick', false);
   drawView();
   if (st.v === 'people') window.scrollTo(0, LIST_Y);
 }
-window.addEventListener('popstate', (ev) => { if (ME && ME.canView) go(ev.state && ev.state.v ? ev.state : null, false); });
+window.addEventListener('popstate', (ev) => { if (ME) go(ev.state && ev.state.v ? ev.state : null, false); });
+$('app').addEventListener('click', (ev) => { if (ev.target.closest('[data-view=truck]')) go(VIEW && VIEW.v === 'person' ? { v: 'truck', id: VIEW.id } : { v: 'truck' }, true); });
 
 /** 讀每個人的卡片。先用 quick 拿上次讀到的；後端標 stale 就再叫它在背景重讀一次。byHand＝自己按重新整理。 */
 function loadPeople(mode, byHand) {
@@ -354,15 +425,15 @@ function loadPeople(mode, byHand) {
     const msg = String(e.message || e);
     if (msg.indexOf(REAUTH) >= 0) { showLogin(msg.replace(REAUTH, '').replace('請先用 Google 登入。', ''), false); return; }
     PERR = msg;
-    if (document.hidden && PEOPLE) { if (VIEW) status(PEOPLE, false); return; }   // 回來時 comeBack 會再試
+    if (document.hidden && PEOPLE) { if (VIEW && VIEW.v !== 'truck') status(PEOPLE, false); return; }   // 回來時 comeBack 會再試
     if (AWAY !== away) { loadPeople(mode, byHand); return; }
     repaint(!!PEOPLE);
-    if (byHand && VIEW) window.scrollTo(0, 0);   // 說明在最上面
+    if (byHand && VIEW && VIEW.v !== 'truck') window.scrollTo(0, 0);   // 說明在最上面
   });
 }
 /** 讀完一次：內容一樣只換資料時間，不一樣才重畫，並停在剛才的位置。 */
 function repaint(same) {
-  if (!VIEW) return;
+  if (!VIEW || VIEW.v === 'truck') return;
   if (same) { status(PEOPLE, PBUSY, PERR); return; }
   const y = window.scrollY; drawView(); window.scrollTo(0, y);
 }
@@ -383,7 +454,7 @@ function drawPeople() {
   const list = PEOPLE.people || [];
   html += '<p class="warn" id="stale" hidden></p>';
   if (PEOPLE.failed && PEOPLE.failed.length) html += '<p class="warn">有些系統暫時讀不到（' + esc(PEOPLE.failed.join('、')) + '），先用上次讀到的。</p>';
-  if (list.some((p) => p.email && !p.open)) html += '<p class="warn">入口還沒開放，同事現在登入會看到「還在測試」。下面是開放後會看到的內容。</p>';
+  if (list.some((p) => p.email && !p.open)) html += '<p class="warn">' + (PEOPLE.openTo ? '入口目前只開放給' + esc(PEOPLE.openTo) + '，其他同事' : '入口還沒開放，同事') + '現在登入會看到「還在測試」。下面是開放後會看到的內容。</p>';
   html += '<h2>選一位同事（' + list.length + ' 人）</h2>';
   list.forEach((p) => {
     const has = p.cards.length > 0, sub = (has ? p.cards.length + ' 張卡片' : '沒有卡片') + '｜' + (!p.email ? '沒有登記 Email，不能登入' : p.used ? '上次使用 ' + p.used : '還沒登入過');
@@ -399,10 +470,184 @@ function drawPeople() {
 }
 function drawPerson(p) {
   $('app').innerHTML = backBtn('回名單') + '<div class="vbar"><b>正在看 ' + esc(p.name) + '（' + esc(p.id) + '）的入口</b>點開用的是你自己的帳號：可以確認網址打得開，不能代替他登入。'
-    + (p.email ? (p.open ? '' : '<br>入口還沒開放，他現在登入會看到「還在測試」。') : '<br>他沒有登記 Email，不能登入。') + '</div>'
+    + (p.email ? (p.open ? '' : '<br>入口還沒開放給他，他現在登入會看到「還在測試」。') : '<br>他沒有登記 Email，不能登入。') + '</div>'
     + cardsHtml(p.cards) + '<footer><span id="asof"></span><br>' + (p.used ? '他上次使用 ' + esc(p.used) : '他還沒登入過') + '</footer>';
   $('vback').onclick = () => history.back();
   status(PEOPLE, PBUSY);
+}
+
+/* ---------------- 油耗 ----------------
+   數字和說明文字都由後端給，照登入的人給不同的內容（沒有給的欄位這裡就沒有），這裡只管怎麼畫。 */
+const kl = (v) => (v == null ? '—' : Number(v).toFixed(2)), nf = (v) => (v == null ? '—' : Math.round(v).toLocaleString('en-US'));
+const SV = {
+  down: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
+  ok: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg>',
+  bad: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.2M12 17v.2"/></svg>',
+};
+/** 登出、換人登入：這台裝置上和畫面上的油耗都清掉。 */
+function truckForget() { tkLast.clear(); TK.job++; Object.assign(TK, { who: '', d: null, busy: false, err: '', at: 0 }); }
+function truckOpen(who) {
+  if (TK.who !== who) Object.assign(TK, { who: who, d: null, at: 0 });
+  Object.assign(TK, { tab: 'fuel', open: '', range: 'year', only: '', week: null });
+  if (!TK.d && !who) TK.d = tkLast.get();
+  if (!TK.d || Date.now() - TK.at > OLD_MS) truckLoad(TK.d ? 'fresh' : 'quick', false);
+  truckDraw();
+}
+/** 讀油耗。mode 同 portalHome；byHand＝自己按重新整理。 */
+function truckLoad(mode, byHand) {
+  const my = ++TK.job, who = TK.who, away = AWAY; TK.busy = true; TK.err = '';
+  post('portalTruck', who ? [DEVICE_KEY, mode, who] : [DEVICE_KEY, mode]).then((d) => {
+    if (my !== TK.job) return;
+    const sg = (x) => JSON.stringify(Object.assign({}, x, { asOf: '', stale: '', failed: '' })), same = !!TK.d && sg(TK.d) === sg(d);
+    TK.d = d; TK.busy = false;
+    if (!who && !d.failed) tkLast.set(d);
+    if (mode === 'quick' && d.stale) truckLoad('fresh', false); else TK.at = Date.now();
+    if (VIEW && VIEW.v === 'truck') { if (same) truckStatus(); else truckDraw(); }
+  }, (e) => {
+    if (my !== TK.job) return;
+    const msg = String(e.message || e); TK.busy = false;
+    if (msg.indexOf(REAUTH) >= 0) { showLogin(msg.replace(REAUTH, '').replace('請先用 Google 登入。', ''), false); return; }
+    if (msg === '不支援的功能') { TK.d = null; if (!who) tkLast.clear(); TK.err = '這個項目沒有開放給你。'; }
+    else if (document.hidden && TK.d) { TK.at = 0; truckStatus(); return; }   // 回來時 comeBack 會再試
+    else if (AWAY !== away) { truckLoad(mode, byHand); return; }
+    else TK.err = msg;
+    if (!VIEW || VIEW.v !== 'truck') return;
+    if (TK.d) truckStatus(); else truckDraw();
+    if (byHand) window.scrollTo(0, 0);
+  });
+}
+function truckStatus() {
+  if (!VIEW || VIEW.v !== 'truck' || !TK.d || !$('asof')) return;
+  status(TK.d, TK.busy, TK.err);
+  if (!TK.err && TK.d.failed) { $('stale').hidden = false; $('stale').textContent = '加油紀錄暫時讀不到，先顯示 ' + TK.d.asOf + ' 的內容。'; }
+}
+function truckDraw() {
+  const d = TK.d, y = window.scrollY, back = backBtn(TK.who ? '回他的入口' : '回到我的入口');
+  const p = TK.who && PEOPLE && (PEOPLE.people || []).find((x) => x.id === TK.who);
+  const bar = p ? '<div class="vbar"><b>正在看 ' + esc(p.name) + '（' + esc(p.id) + '）看到的</b>他自己打開時就是這個樣子。</div>' : '';
+  if (!d) {
+    $('app').innerHTML = back + bar + (TK.busy || !TK.err ? '<p class="muted">讀取中…</p>'
+      : '<div class="box"><p class="err" style="margin-top:0">' + esc(TK.err) + '</p><button class="btn" id="retry" type="button">再試一次</button></div>');
+    $('vback').onclick = () => history.back();
+    if ($('retry')) $('retry').onclick = () => { truckLoad('quick', true); truckDraw(); };
+    return;
+  }
+  const full = d.role === 'full', tabs = full ? [['fuel', '油耗'], ['km', '里程'], ['trend', '走勢']] : [['fuel', '油耗'], ['trend', '走勢']], f = safeUrl(d.folder);
+  $('app').innerHTML = back + bar + '<h2 class="tt">' + esc(d.title) + '</h2><p class="warn" id="stale" hidden></p>'
+    + (d.due ? '<div class="warn duebox"><b>' + esc(d.due) + '</b>' + (d.how ? esc(d.how) : '') + (f ? '<a class="btn plain" href="' + esc(f) + '" target="_blank" rel="noopener">開啟匯入資料夾</a>' : '') + '</div>'
+      : d.fresh ? '<p class="fresh">' + SV.ok + '<span>' + [].concat(d.fresh).map((x) => '<span class="nb">' + esc(x) + '</span>').join('') + '</span></p>' : '')
+    + '<div class="seg">' + tabs.map((t) => '<button type="button" data-tab="' + t[0] + '" aria-pressed="' + (TK.tab === t[0]) + '">' + t[1] + '</button>').join('') + '</div>'
+    + (TK.tab === 'trend' ? trendHtml(d) : truckList(d, full))
+    + '<p style="margin:18px 0 0"><button class="btn plain" id="reload" type="button">重新整理</button></p><footer><span id="asof"></span><br>版本 ' + esc(VERSION) + '</footer>';
+  $('vback').onclick = () => history.back();
+  $('reload').onclick = () => { truckLoad('now', true); truckStatus(); };
+  $('app').querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => { TK.tab = b.dataset.tab; TK.open = ''; truckDraw(); }; });
+  $('app').querySelectorAll('[data-car]').forEach((b) => { b.onclick = () => { TK.open = TK.open === b.dataset.car ? '' : b.dataset.car; truckDraw(); }; });
+  if (TK.tab === 'trend') trendWire(d);
+  truckStatus();
+  window.scrollTo(0, y);
+}
+/** 跟自己的前 3 個月比：差 5% 以上才說進步或退步。回傳 [文字, 顏色]。 */
+function fuelChange(c) {
+  if (c.avg == null) return ['加油次數還不夠算', ''];
+  if (c.prev == null) return ['還不能比較', ''];
+  if (c.few) return ['加油次數少，先不比較', ''];
+  return c.chg >= 5 ? ['▲ 進步 ' + Math.round(c.chg) + '%', 'up'] : c.chg <= -5 ? ['▼ 退步 ' + Math.round(-c.chg) + '%', 'dn'] : ['持平', ''];
+}
+function kmChange(c) {
+  if (c.kmM == null || !c.kmP) return ['還不能比較', ''];
+  const p = Math.round((c.kmM / c.kmP - 1) * 100);
+  return [p > 0 ? '多 ' + p + '%' : p < 0 ? '少 ' + -p + '%' : '一樣', ''];
+}
+/** 「油耗」「里程」兩個頁籤。full＝後端給了全部的欄位；不是的話只有油耗，也沒有上面的合計。 */
+function truckList(d, full) {
+  const fuel = TK.tab !== 'km', cars = d.cars.slice(), big = (v) => (v == null ? -1 : v), ax = axisOf(cars.map((c) => c.w.slice(-53)));
+  if (full) cars.sort(fuel ? (a, b) => (a.avg == null) - (b.avg == null) || a.avg - b.avg : (a, b) => big(b.kmM) - big(a.kmM));
+  const top = Math.max.apply(null, cars.map((c) => big(fuel ? c.avg : c.kmM))) * (fuel ? 1.1 : 1), worse = cars.filter((c) => fuelChange(c)[1] === 'dn');
+  const st = (name, v, unit, prev) => '<div><small>' + name + '</small><span class="big">' + v + '<em>' + unit + '</em></span><small>前 3 個月 ' + prev + '</small></div>';
+  let html = full ? '<section class="pane sum"><h3>近 3 個月（' + esc(d.range) + '）</h3><div class="two">' + st(cars.length + ' 台平均油耗', kl(d.fleet.avg), 'km/L', kl(d.fleet.prev)) + st(cars.length + ' 台每月里程', nf(d.fleet.kmM), 'km', nf(d.fleet.kmP)) + '</div>'
+      + (worse.length ? '<div class="state bad">' + SV.bad + '<span>' + worse.length + ' 台明顯退步：' + esc(worse.map((c) => c.id).join('、')) + '</span></div>' : '<div class="state">' + SV.ok + '<span>沒有車明顯退步</span></div>') + '</section>'
+      + '<p class="lead">' + (fuel ? '每公升跑幾公里，越高越省油。從最耗油的排起' : '近 3 個月平均每月跑幾公里。從跑最多的排起') + '</p>'
+    : '<p class="lead"><b>近 3 個月（' + esc(d.range) + '）</b>每公升跑幾公里，越高越省油</p>';
+  html += '<section class="pane">' + cars.map((c) => {
+    const ch = fuel ? fuelChange(c) : kmChange(c), v = fuel ? c.avg : c.kmM, open = TK.open === c.id, pv = fuel ? kl(c.prev) : nf(c.kmP);
+    const cell = (name, val) => '<div><small>' + name + '</small><span class="val">' + val + '</span></div>';
+    return '<article class="row"><button type="button" data-car="' + esc(c.id) + '" aria-expanded="' + open + '"><span class="r1"><span><span class="rt">' + esc(c.id) + '</span><span class="rs"><b class="' + ch[1] + '">' + ch[0] + '</b>'
+      + (pv === '—' ? '' : '，<span class="nb">前 3 個月 ' + pv + '</span>') + '</span></span><span class="rv">' + (fuel ? kl(v) : nf(v)) + '</span>' + SV.down + '</span>'
+      + (full ? '<span class="bar' + (ch[1] === 'dn' ? ' bad' : '') + '"><i style="width:' + Math.max(0, Math.round(big(v) / top * 100)) + '%"></i></span>' : '') + '</button>'
+      + (open ? '<div class="more"><h3>近一年油耗（越高越省油）</h3>' + oneChart(d, c, ax) + '<div class="two">' + cell('最近一次加油（' + esc(c.lastD) + '）', kl(c.last) + ' km/L')
+        + (full ? cell('近 3 個月加油', c.n + ' 次') + (fuel ? cell('每月里程', nf(c.kmM) + ' km') : cell('平均油耗', kl(c.avg) + ' km/L')) + cell('里程表', nf(c.odo) + ' km') : '') + '</div></div>' : '') + '</article>';
+  }).join('') + '</section>';
+  return html + '<p class="tip">' + (!fuel ? '每月平均＝近 3 個月里程 ÷ 3。'
+    : full ? '油耗＝這段期間跑的里程 ÷ 跑這段路用掉的油。期間裡第一次加的油是補之前用掉的，所以不算。差 5% 以上才標進步或退步。' + esc(d.src || '')
+      : '每台車的車型、路線、載重不同，跟自己的前 3 個月比最準。差 5% 以上才標進步或退步。') + '</p>';
+}
+/* 走勢圖：w 是每週一個數字（油耗 × 100，0＝那一週還沒有足夠的資料），最後一個是 d.end 那一天 */
+const wkDate = (d, i, n) => new Date(Date.UTC(d.end[0], d.end[1] - 1, d.end[2]) - (n - 1 - i) * 7 * 86400000), wkYM = (t) => t.getUTCFullYear() + '/' + (t.getUTCMonth() + 1);
+/** 縱軸：貼著全部的線，每 0.5 一格（差很多或很少時換別的間隔）。單位和 w 一樣是 × 100。 */
+function axisOf(list) {
+  const v = [].concat.apply([], list).filter((x) => x > 0);
+  if (!v.length) return { lo: 300, hi: 400, t: [300, 350, 400] };
+  const lo = Math.floor((Math.min.apply(null, v) - 5) / 10) * 10, hi = Math.ceil((Math.max.apply(null, v) + 5) / 10) * 10, t = [];
+  const st = hi - lo > 250 ? 100 : hi - lo > 60 ? 50 : hi - lo > 30 ? 20 : 10;
+  for (let x = Math.ceil(lo / st) * st; x <= hi; x += st) t.push(x);
+  return { lo: lo, hi: hi, t: t };
+}
+/** 圖的座標。w、h：viewBox 裡畫線的範圍；i0：從第幾週開始畫；n：總共幾週。 */
+function plotOf(ax, y1, i0, n) {
+  const X0 = 32, X1 = 318, Y0 = 10, r = (v) => Math.round(v * 10) / 10;
+  const x = (i) => r(X0 + (X1 - X0) * (i - i0) / Math.max(1, n - 1 - i0)), y = (v) => r(y1 - (v - ax.lo) / (ax.hi - ax.lo) * (y1 - Y0));
+  return { X0: X0, X1: X1, Y0: Y0, x: x, y: y,
+    grid: ax.t.map((v) => '<line x1="' + X0 + '" x2="' + X1 + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="var(--line)"/><text x="0" y="' + (y(v) + 4.5) + '">' + (v / 100).toFixed(1) + '</text>').join(''),
+    path(w) { let s = '', gap = true; for (let i = i0; i < n; i++) { if (!(w[i] > 0)) { gap = true; continue; } s += (gap ? 'M' : 'L') + x(i) + ' ' + y(w[i]) + ' '; gap = false; } return s || 'M0 0'; },
+    dates(d, ty) { const a = [[i0, 'start', X0], [Math.round((i0 + n - 1) / 2), 'middle', (X0 + X1) / 2], [n - 1, 'end', X1]]; return a.map((q) => '<text x="' + q[2] + '" y="' + ty + '" text-anchor="' + q[1] + '">' + wkYM(wkDate(d, q[0], n)) + '</text>').join(''); } };
+}
+function oneChart(d, c, ax) {
+  const n = c.w.length, i0 = Math.max(0, n - 53), p = plotOf(ax, 112, i0, n), e = c.w[n - 1];
+  return '<svg viewBox="0 0 328 138" role="img" aria-label="' + esc(c.id) + ' 近一年每公升跑幾公里，最新 ' + kl(c.avg) + '">' + p.grid + p.dates(d, 134)
+    + '<path d="' + p.path(c.w) + '" fill="none" stroke="var(--brand)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>' + (e > 0 ? '<circle cx="' + p.x(n - 1) + '" cy="' + p.y(e) + '" r="4.5" fill="var(--brand)"/>' : '') + '</svg>';
+}
+// 每台車固定一個顏色（照車號順序）；超過 6 台時同色改虛線
+const tkCol = (k) => 'var(--t' + (k % 6) + ')', tkDash = (k) => (k >= 6 ? ' stroke-dasharray="6 4"' : '');
+function trendHtml(d) {
+  return '<div class="chips">' + [['half', '半年'], ['year', '一年'], ['all', '全部']].map((r) => '<button type="button" data-range="' + r[0] + '" aria-pressed="' + (TK.range === r[0]) + '">' + r[1] + '</button>').join('') + '</div>'
+    + '<section class="pane"><div class="plot"><p>每公升跑幾公里，越高越省油</p><svg id="tsvg" viewBox="0 0 328 290" role="img" aria-label="每台車的油耗走勢，每週一點"></svg></div>'
+    + '<div class="when"><span id="twhen"></span><button type="button" id="tnow" hidden>看最新</button></div>'
+    + d.cars.map((c, k) => '<button type="button" class="leg" data-only="' + esc(c.id) + '"><svg viewBox="0 0 24 6" aria-hidden="true"><line x1="0" x2="24" y1="3" y2="3" stroke="' + tkCol(k) + '" stroke-width="4"' + tkDash(k) + '/></svg><span>' + esc(c.id) + '</span><b></b></button>').join('')
+    + '</section><p class="tip">每一點是往前 3 個月的油耗。點車號只看那一台；手指放在圖上左右移，可以看那一週的數字。</p>';
+}
+function trendWire(d) {
+  const svg = $('tsvg'), n = d.cars.length ? d.cars[0].w.length : 0, legs = Array.from($('app').querySelectorAll('[data-only]'));
+  let p, i0;
+  const move = () => {   // 直線、圓點、下面的數字
+    const at = Math.max(i0, TK.week == null ? n - 1 : TK.week), old = at < n - 1, t = wkDate(d, at, n);
+    const cur = d.cars.map((c, k) => { const v = c.w[at], dim = TK.only && TK.only !== c.id; return v > 0 && !dim ? '<circle cx="' + p.x(at) + '" cy="' + p.y(v) + '" r="5" fill="' + tkCol(k) + '" stroke="var(--card)" stroke-width="2"/>' : ''; }).join('');
+    $('tcur').innerHTML = (old ? '<line x1="' + p.x(at) + '" x2="' + p.x(at) + '" y1="10" y2="262" stroke="var(--sub)"/>' : '') + cur;
+    $('twhen').textContent = old ? (t.getUTCFullYear() < d.end[0] ? t.getUTCFullYear() + '/' : '') + (t.getUTCMonth() + 1) + '/' + t.getUTCDate() + ' 往前 3 個月' : '最近 3 個月';
+    $('tnow').hidden = !old;
+    legs.forEach((b, k) => { const v = d.cars[k].w[at]; b.lastChild.textContent = v > 0 ? (v / 100).toFixed(2) : '—'; });
+  };
+  const draw = () => {
+    i0 = TK.range === 'half' ? Math.max(0, n - 27) : TK.range === 'year' ? Math.max(0, n - 53) : 0;
+    p = plotOf(axisOf(d.cars.map((c) => c.w.slice(i0))), 262, i0, n);
+    const line = (c, k, w, col) => '<path d="' + p.path(c.w) + '" fill="none" stroke="' + col + '" stroke-width="' + w + '"' + tkDash(k) + ' stroke-linejoin="round" stroke-linecap="round"/>';
+    const lit = d.cars.findIndex((c) => c.id === TK.only);
+    svg.innerHTML = p.grid + p.dates(d, 284) + d.cars.map((c, k) => (k === lit ? '' : line(c, k, 2, lit >= 0 ? 'var(--dim)' : tkCol(k)))).join('') + (lit >= 0 ? line(d.cars[lit], lit, 3.5, tkCol(lit)) : '') + '<g id="tcur"></g>';
+    legs.forEach((b, k) => { b.setAttribute('aria-pressed', k === lit); b.classList.toggle('off', lit >= 0 && k !== lit); });
+    $('app').querySelectorAll('[data-range]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.range === TK.range));
+    move();
+  };
+  const pick = (e) => {
+    const b = svg.getBoundingClientRect(), i = Math.round(i0 + ((e.clientX - b.left) / b.width * 328 - p.X0) / (p.X1 - p.X0) * (n - 1 - i0)), at = Math.min(n - 1, Math.max(i0, i));
+    if (at !== TK.week) { TK.week = at; move(); }
+  };
+  svg.addEventListener('pointerdown', pick);
+  svg.addEventListener('pointermove', pick);
+  svg.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { TK.week = null; move(); } });
+  legs.forEach((b) => { b.onclick = () => { TK.only = TK.only === b.dataset.only ? '' : b.dataset.only; draw(); }; });
+  $('app').querySelectorAll('[data-range]').forEach((b) => { b.onclick = () => { TK.range = b.dataset.range; TK.week = null; draw(); }; });
+  $('tnow').onclick = () => { TK.week = null; move(); };
+  draw();
 }
 
 $('logout').onclick = () => {
