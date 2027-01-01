@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Version: 2027.01.01_20.54 -->
+<!-- Version: 2027.01.01_23.12 -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
@@ -60,11 +60,11 @@ footer{color:var(--sub);font-size:13px;text-align:center;margin-top:20px}
 <header><button id="back" type="button" hidden>‹ 返回</button><h1 id="ttl">每月檢查</h1><button id="out" type="button" hidden>登出</button></header>
 <main id="app"><p class="sub">讀取中…</p></main>
 <div class="foot" id="foot" hidden><div id="fin"></div></div>
-<script src="check-config.js?v=2027.01.01_20.54"></script>
+<script src="check-config.js?v=2027.01.01_23.12"></script>
 <script>
-// Version: 2027.01.01_20.54
+// Version: 2027.01.01_23.12
 // 品項、數量、廠別名稱、姓名都在登入後才由後端給，這個檔不寫。
-const CFG = window.CHECK_CONFIG || {}, VER = '2027.01.01_20.54', $ = (i) => document.getElementById(i);
+const CFG = window.CHECK_CONFIG || {}, VER = '2027.01.01_23.12', $ = (i) => document.getElementById(i);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const NONCE = 'checkNonce_v1', DONE = 'checkDone_v1', DRAFT = 'checkDraft_v1';
 const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }, del(k) { try { localStorage.removeItem(k); } catch (e) { /* 無妨 */ } } };
@@ -113,6 +113,9 @@ function quick(k, fn, first, again) {
   api(fn, V.id, V.site).then((d) => { if (g !== GEN) return; c[k] = d; if (SN) ls.set(SNAP, JSON.stringify({ v: VER, h: SN.h, t: SN.t })); if (j === JOB && JSON.stringify(d) !== was) again(d); }, (e) => { if (j === JOB) failed(e); });
 }
 
+/** 單獨拿到新的內容時，也換掉手上先拿好的那一份。 */
+function setPack(k, d) { const s = snap(), c = s && s.h.packs && s.h.packs[d.id + '|' + d.site]; if (!c) return; c[k] = d; ls.set(SNAP, JSON.stringify({ v: VER, h: s.h, t: s.t })); }
+
 /* ---------- 登入 ---------- */
 function login(msg) {
   dropSnap();
@@ -152,6 +155,10 @@ function ask(title, text, yes, fn, fields) {
   const [no, ok] = d.querySelectorAll('.two button'); no.onclick = () => d.close();
   ok.onclick = () => { const o = {}; d.querySelectorAll('input').forEach((i) => { o[i.name] = i.value.trim(); }); const r = fn(o); if (typeof r === 'string') { d.querySelector('.err').textContent = r; return; } if (r && r.then) { ok.disabled = no.disabled = true; ok.textContent = '儲存中…'; r.then(() => d.close(), (e) => { const m = failed(e); if (!m) { d.close(); return; } d.querySelector('.err').textContent = m; ok.disabled = no.disabled = false; ok.textContent = yes; }); return; } d.close(); };
 }
+const nowL = () => new Date(Date.now() + 288e5).toISOString().slice(0, 16);   // 台灣時間，給時間欄位用
+/** 「什麼時候拿的」：沒改就不送，後端用現在的時間。 */
+const WHEN = (t) => ({ n: 'at', t: t + '（不是現在才要改）', k: 'datetime-local', v: nowL() });
+const pickAt = (o, f) => (o.at && o.at !== f.v ? o.at.slice(0, 16).replace(/-/g, '/').replace('T', ' ') : '');
 const dash = (d) => String(d || '').replace(/\//g, '-'), slash = (d) => String(d || '').replace(/-/g, '/');
 
 /* ---------- 首頁 ---------- */
@@ -191,22 +198,39 @@ function problem(i) {
   if (!a.r) return '還沒選';
   if (i.exp && !a.exp) return '要填最近的有效期限';
   if (i.exp && a.r === 'ok' && a.exp < D.day) return '已經過期，不能選正常';
-  if (a.r === 'ok') return '';
-  const n = Number(a.have); if (a.have === '' || a.have == null || !Number.isInteger(n) || n < 0 || n > i.need) return '可用數量要填 0 到 ' + i.need;
-  if (a.r === 'less' && n >= i.need) return '可用數量要少於 ' + i.need;
+  const no = a.have === '' || a.have == null, n = Number(a.have), L = i.lent || 0;
+  if (a.r === 'ok' && no) return a.re || (i.ask && a.sig === i.sig) ? '要填現場有幾' + i.unit : '';
+  if (no || !Number.isInteger(n) || n < 0 || n > 9999) return '數量要填 0 以上的整數';
+  if (a.r === 'ok') return n + L < i.need ? '少於應有的 ' + i.need + '，要選「數量不足」' : '';
+  if (a.r === 'less' && n + L >= i.need) return '沒有少於應有的 ' + i.need;
   if (!String(a.note || '').trim()) return '要寫怎麼處理';
   if (!a.due || a.due < D.day) return '要填預計補齊的日期';
   return '';
 }
+/**
+ * 清單換成最新的 f 之後，看哪幾項要再看一次現場：點過數量、但之後有人拿走或歸還；或按了正常、但別人剛登記有問題。
+ * 只把那幾項改回沒填，其他照留。回傳要再看的品名。
+ */
+function recheck(f) {
+  const out = [];
+  f.items.forEach((i) => {
+    const a = D.ans[i.id]; if (!a || !a.r) return;
+    const fx = (f.fixes.find((x) => x.item === i.id) || {}).id || '', had = a.have !== '' && a.have != null;
+    if (a.r === 'ok' && fx && fx !== (a.fx || '')) { D.ans[i.id] = { exp: a.exp, re: '剛剛有人登記這一項有問題，請再看一次。' }; out.push(i.name); D.area = i.area; }
+    else if (had && a.sig !== i.sig) { a.have = ''; a.re = '剛剛有人拿走、歸還或補貨，帳上現在是 ' + i.have + ' ' + i.unit + '。請再看一次現場有幾個。'; out.push(i.name); D.area = i.area; }
+  });
+  if (out.length) keep();
+  return out;
+}
 function vForm() {
   head('檢查', true);
   const put = (f) => {
-    F = f; const o = draft(), same = o && o.id === f.id && o.site === f.site;
+    F = f; const o = D && ME && D.me === ME.me && D.id === f.id && D.site === f.site ? D : draft(), same = o && o.id === f.id && o.site === f.site;
     D = same ? o : { me: ME.me, id: f.id, site: f.site, day: f.today, req: newReq(), ans: {}, photos: {}, note: '', again: '' };
     Object.keys(D.ans).forEach((k) => { if (!f.items.some((i) => i.id === k)) delete D.ans[k]; });
-    D.area = areas().indexOf(D.area) >= 0 ? D.area : areas()[0]; keep(); drawForm();
+    recheck(f); D.area = areas().indexOf(D.area) >= 0 ? D.area : areas()[0]; keep(); drawForm();
   };
-  quick('form', 'chkForm', put, (f) => { if (f.ver !== F.ver) put(f); else F = f; });   // 清單沒變就不重畫，打到一半不會跳掉
+  quick('form', 'chkForm', put, (f) => { if (f.ver !== F.ver || JSON.stringify(f.items) !== JSON.stringify(F.items) || f.fixes.length !== F.fixes.length) { const el = document.activeElement, y = scrollY; F = f; if (!recheck(f).length && el && el.dataset && el.dataset.k) return; put(f); scrollTo(0, y); } else F = f; });   // 沒變就不重畫；正在打字、又沒有要再看的，也不重畫
 }
 function drawForm() {
   head(F.siteName + '　' + F.title, true);
@@ -214,30 +238,30 @@ function drawForm() {
   $('app').innerHTML = (F.help ? '<p class="sub">' + esc(F.help) + '</p>' : '') + (F.basis ? '<p class="sub">' + esc(F.every) + '一次。依據：' + esc(F.basis) + '</p>' : '') + '<div class="tabs">' + areas().map((x) => '<button type="button" data-a="' + esc(x) + '" aria-pressed="' + (x === a) + '">' + esc(x) + '<small></small></button>').join('') + '</div>'
     + F.items.filter((i) => i.area === a).map((i) => '<div class="it" id="i_' + i.id + '"><div class="row"><span>' + esc(i.name) + '</span><span class="tag">應有 ' + i.need + ' ' + esc(i.unit) + '</span></div>'
       + (fx[i.id] ? '<p class="note" style="margin:6px 0 0">上次：' + esc(fx[i.id].text) + (fx[i.id].due ? '（預計 ' + esc(fx[i.id].due) + '）' : '') + '</p>' : '')
-      + (lent[i.id] ? '<p class="note" style="margin:6px 0 0">借出中 ' + lent[i.id] + ' ' + esc(i.unit) + '，現場應該有 ' + i.have + '</p>' : i.have !== i.need ? '<p class="sub" style="margin:4px 0 0">帳上現有 ' + i.have + ' ' + esc(i.unit) + '</p>' : '')
+      + (lent[i.id] ? '<p class="note" style="margin:6px 0 0">借出中 ' + lent[i.id] + ' ' + esc(i.unit) + '，現場應該有 ' + i.have + '</p>' : i.ask ? '<p class="sub" style="margin:4px 0 0">帳上現有 ' + i.have + ' ' + esc(i.unit) + '</p>' : '')
       + '<div class="pick">' + [['ok', '正常'], ['less', '數量不足'], ['bad', '損壞或過期']].map((r) => '<button type="button" data-r="' + r[0] + '">' + r[1] + '</button>').join('') + '</div><div class="more"></div></div>').join('')
     + '<div class="box" id="pbox"><div class="row"><span>' + esc(a) + '的照片</span><span class="tag">可以不拍，最多 3 張</span></div><div class="ph" id="ph"></div><input type="file" id="cam" accept="image/*" capture="environment" hidden><button class="btn line" id="shot" type="button" style="margin-top:10px">拍照</button></div>';
   document.querySelectorAll('.tabs button').forEach((b) => { b.onclick = () => { D.area = b.dataset.a; keep(); drawForm(); scrollTo(0, 0); }; });
   F.items.filter((i) => i.area === a).forEach((i) => {
     const el = $('i_' + i.id); more(i);
-    el.querySelectorAll('.pick button').forEach((b) => { b.onclick = () => { D.ans[i.id] = Object.assign({}, D.ans[i.id], { r: b.dataset.r }); el.classList.remove('miss'); keep(); more(i); prog(); }; });
+    el.querySelectorAll('.pick button').forEach((b) => { b.onclick = () => { const o = D.ans[i.id] || {}; D.ans[i.id] = Object.assign({}, o, { r: b.dataset.r, sig: i.sig, fx: (fx[i.id] || {}).id || '', re: '' }, o.r === b.dataset.r ? {} : { have: '' }); el.classList.remove('miss'); const y = el.querySelector('.why'); if (y) y.remove(); keep(); more(i); prog(); }; });
   });
   $('shot').onclick = () => $('cam').click(); $('cam').onchange = shoot; pics(); prog();
 }
 /** 選了之後要補的欄位。只重畫這一項，打字時不會跳掉。 */
 function more(i) {
-  const el = $('i_' + i.id), a = D.ans[i.id] || {}, bad = a.r && a.r !== 'ok';
+  const el = $('i_' + i.id), a = D.ans[i.id] || {}, bad = a.r && a.r !== 'ok', cnt = bad || (a.r === 'ok' && (a.re || i.ask));
   el.className = 'it ' + (a.r || ''); el.querySelectorAll('.pick button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.r === a.r));
-  el.querySelector('.more').innerHTML = (i.exp && a.r ? '<label>最近的有效期限<input type="date" data-k="exp" value="' + esc(dash(a.exp)) + '"></label>' : '')
-    + (bad ? '<label>現在可以用的有幾' + esc(i.unit) + '<input type="number" inputmode="numeric" min="0" max="' + i.need + '" data-k="have" value="' + esc(a.have == null ? '' : a.have) + '"></label><label>怎麼處理<input type="text" maxlength="200" data-k="note" placeholder="例如：已請購、先從備品補" value="' + esc(a.note) + '"></label><label>預計補齊日期<input type="date" data-k="due" value="' + esc(dash(a.due)) + '"></label>' : '');
-  el.querySelectorAll('[data-k]').forEach((x) => { x.oninput = () => { const k = x.dataset.k; D.ans[i.id][k] = x.type === 'date' ? slash(x.value) : k === 'have' && x.value !== '' ? Number(x.value) : x.value; el.classList.remove('miss'); keep(); prog(); }; });
+  el.querySelector('.more').innerHTML = (a.re ? '<p class="note red" style="margin:8px 0 0">' + esc(a.re) + '</p>' : '') + (i.exp && a.r ? '<label>最近的有效期限<input type="date" data-k="exp" value="' + esc(dash(a.exp)) + '"></label>' : '')
+    + (cnt ? '<label>' + (bad ? '現在可以用的有幾' : '現場有幾') + esc(i.unit) + '<input type="number" inputmode="numeric" min="0" data-k="have" value="' + esc(a.have == null ? '' : a.have) + '"></label>' : '') + (bad ? '<label>怎麼處理<input type="text" maxlength="200" data-k="note" placeholder="例如：已請購、先從備品補" value="' + esc(a.note) + '"></label><label>預計補齊日期<input type="date" data-k="due" value="' + esc(dash(a.due)) + '"></label>' : '');
+  el.querySelectorAll('[data-k]').forEach((x) => { x.oninput = () => { const k = x.dataset.k; D.ans[i.id][k] = x.type === 'date' ? slash(x.value) : k === 'have' && x.value !== '' ? Number(x.value) : x.value; if (k === 'have') Object.assign(D.ans[i.id], { sig: i.sig, at: Date.now() }); el.classList.remove('miss'); const y = el.querySelector('.why'); if (y) y.remove(); keep(); prog(); }; });
 }
 function prog() {
   const l = areas(), n = l.reduce((s, a) => s + left(a), 0); document.querySelectorAll('.tabs button').forEach((b) => { const k = left(b.dataset.a); b.querySelector('small').textContent = k ? '剩 ' + k : '✓ 完成'; });
   const i = l.indexOf(D.area), next = l[i + 1];
   foot('<button class="btn" id="nx" type="button">' + (left(D.area) ? '還剩 ' + left(D.area) + ' 項，看是哪一項' : next ? '下一區：' + esc(next) : n ? '還有別區沒填完' : '填好了，去簽名') + '</button>');
   $('nx').onclick = () => {
-    if (left(D.area)) { const bad = F.items.filter((x) => x.area === D.area && problem(x)); bad.forEach((x) => $('i_' + x.id).classList.add('miss')); const el = bad.length ? $('i_' + bad[0].id) : $('pbox'); if (!bad.length) el.classList.add('miss'); el.scrollIntoView({ behavior: 'smooth', block: bad.length ? 'start' : 'center' }); return; }
+    if (left(D.area)) { const bad = F.items.filter((x) => x.area === D.area && problem(x)); bad.forEach((x) => { const c = $('i_' + x.id), m = c.querySelector('.why') || document.createElement('p'); m.className = 'err why'; m.style.margin = '8px 0 0'; m.textContent = problem(x); c.append(m); c.classList.add('miss'); }); const el = bad.length ? $('i_' + bad[0].id) : $('pbox'); if (!bad.length) el.classList.add('miss'); el.scrollIntoView({ behavior: 'smooth', block: bad.length ? 'start' : 'center' }); return; }
     const to = next || l.find((a) => left(a)); if (to) { D.area = to; keep(); drawForm(); scrollTo(0, 0); } else go({ v: 'sign', id: F.id, site: F.site });
   };
 }
@@ -278,6 +302,9 @@ function vSign() {
   c.onpointerup = c.onpointercancel = () => { last = null; };
   $('day').onchange = (e) => { if (e.target.value) { D.day = slash(e.target.value); keep(); } }; $('note').oninput = (e) => { D.note = e.target.value; keep(); }; if ($('again')) $('again').oninput = (e) => { D.again = e.target.value; keep(); };
   foot('<button class="btn" id="send" type="button">送出</button>');
+  // 填的時候有沒有人動過：背景看一次，有的話趁還沒簽名先回去看那幾項
+  const jj = JOB, again = (f) => { setPack('form', f); const l = recheck(f); if (!l.length) return false; F = f; history.back(); setTimeout(() => ask('有 ' + l.length + ' 項要再看一次', l.join('、') + '：剛剛有人動過，只要再看這' + (l.length > 1 ? '幾' : '一') + '項，其他都留著。', '知道了', () => { const r = document.querySelector('.it .note.red'); if (r) r.closest('.it').scrollIntoView({ behavior: 'smooth' }); }), 300); return true; };
+  api('chkForm', F.id, F.site).then((f) => { if (jj === JOB && !BUSY) again(f); }, () => {});
   const say = (m) => { $('msg').textContent = m; $('msg').hidden = !m; if (m) $('msg').scrollIntoView({ block: 'center' }); };
   $('send').onclick = () => {
     if (BUSY) return; if (ink < 150) { say('請先簽名。'); return; } if ($('again') && !D.again.trim()) { say('請寫再做一次的原因。'); return; }
@@ -286,7 +313,9 @@ function vSign() {
       ls.del(DRAFT); const id = D.id, site = D.site; D = null; dirty(); api('chkMakePdf', id, site, r.rec.id).catch(() => {});   // 背景做 PDF；沒做成，下載時會現做
       if (j !== JOB) return; history.replaceState({ v: 'done', r: r, id: V.id, site: V.site }, ''); show(history.state);
     }, (e) => {
-      if (/重新打開/.test(e.message)) dirty(); if (j !== JOB) return; BUSY = false; const m = failed(e); if (!m) return;
+      if (/重新打開/.test(e.message)) dirty(); if (j !== JOB) return;
+      if (/^\[數量有變動\]/.test(e.message)) { api('chkForm', F.id, F.site).then((f) => { if (j !== JOB) return; BUSY = false; if (!again(f)) { $('send').disabled = false; $('send').textContent = '再送一次'; } }, (x) => { if (j !== JOB) return; BUSY = false; const m = failed(x); if (m) { $('send').disabled = false; $('send').textContent = '再送一次'; say(m); } }); return; }
+      BUSY = false; const m = failed(e); if (!m) return;
       if (/本月已完成/.test(e.message) && !$('again')) { D.again = ' '; same.done = { month: D.day.slice(0, 7).replace('/', '') }; keep(); vSign(); $('again').value = D.again = ''; $('msg').textContent = m; $('msg').hidden = false; return; }
       $('send').disabled = false; $('send').textContent = e.lost ? '再送一次' : '送出'; say(m);
     });
@@ -304,28 +333,28 @@ function vStock() { head('領用・借還', true); CART = {}; Q = ''; const put 
 function drawStock() {
   head(S.siteName + '　領用・借還', true);
   const tab = (k, t) => '<button type="button" data-t="' + k + '" aria-pressed="' + (TAB === k) + '">' + t + '</button>';
-  const qty = (i) => '<small' + (i.have < i.need ? ' class="no"' : '') + '>現有 ' + i.have + ' ' + esc(i.unit) + '，應有 ' + i.need + (i.have > i.need ? '，備品 ' + (i.have - i.need) : i.have < i.need ? '，少 ' + (i.need - i.have) : '') + '</small>';
+  const qty = (i) => '<small' + (i.have < i.need ? ' class="no"' : '') + '>現有 ' + i.have + ' ' + esc(i.unit) + '，應有 ' + i.need + (i.have > i.need ? '，備品 ' + (i.have - i.need) : i.have < i.need ? '，少 ' + (i.need - i.have) : '') + (i.lent ? '，借出中 ' + i.lent : '') + '</small>' + (i.lost ? '<small>檢查時少 ' + i.lost + '，沒有人登記</small>' : '');
   let h = '<div class="tabs">' + tab('take', '拿東西') + tab('back', '歸還' + (S.lent.length ? '（' + S.lent.length + '）' : '')) + tab('add', '補貨') + tab('log', '紀錄') + '</div>';
   if (TAB === 'take' || TAB === 'add') h += '<input id="q" type="search" placeholder="找品項" value="' + esc(Q) + '" style="margin:0 0 10px"><div id="list"></div>';
   if (TAB === 'back') h += S.lent.length ? S.lent.map((l, i) => '<div class="box"><div class="row"><span>' + esc(l.name) + '</span><span class="tag">還沒還 ' + l.left + ' ' + esc(l.unit) + '</span></div><p class="sub" style="margin:4px 0 8px">' + esc(l.by) + '　' + esc(l.at) + '　' + esc(l.use) + '<br>' + (l.due < S.today ? '<span class="err">應該在 ' + esc(l.due) + ' 還，已經超過</span>' : '預計 ' + esc(l.due) + ' 還') + '</p><button class="btn" type="button" data-b="' + i + '">歸還</button></div>').join('') : '<div class="box">沒有借出中的東西。</div>';
-  if (TAB === 'log') h += S.log.length ? '<div class="box">' + S.log.map((l) => '<div class="sitem"><div><b>' + esc(l.name) + '</b><small>' + esc(l.at) + '　' + esc(l.by) + (l.use ? '　' + esc(l.use) : '') + (l.bad ? '　損壞或遺失 ' + l.bad : '') + '</small></div><span class="tag">' + esc(l.kind) + ' ' + l.n + (l.kind === '借用' ? '<br>' + esc(l.state) : '') + '</span></div>').join('') + '</div>' : '<div class="box">還沒有紀錄。</div>';
+  if (TAB === 'log') h += S.log.length ? '<div class="box">' + S.log.map((l) => '<div class="sitem"><div><b>' + esc(l.name) + '</b><small>' + esc(l.at) + '　' + esc(l.by) + (l.use ? '　' + esc(l.use) : '') + (l.bad ? '　損壞或遺失 ' + l.bad : '') + '</small></div><span class="tag">' + esc(l.kind) + ' ' + (l.kind === '盤點' && l.n > 0 ? '＋' : '') + l.n + (l.kind === '借用' ? '<br>' + esc(l.state) : '') + '</span></div>').join('') + '</div>' : '<div class="box">還沒有紀錄。</div>';
   $('app').innerHTML = h;
   document.querySelectorAll('.tabs button').forEach((b) => { b.onclick = () => { TAB = b.dataset.t; CART = {}; Q = ''; drawStock(); }; });
   const list = () => {
     const l = S.items.filter((i) => (TAB === 'add' || i.io) && (!Q || i.name.toLowerCase().indexOf(Q.toLowerCase()) >= 0)), ks = TAB === 'add' ? [...new Set(l.map((i) => i.area))] : ['領用', '借用'];
-    $('list').innerHTML = ks.map((k) => { const x = l.filter((i) => (TAB === 'add' ? i.area : i.io) === k); return x.length ? '<div class="box"><b>' + esc(k) + (k === '領用' ? '（用完就沒了，不用還）' : k === '借用' ? '（要還）' : '') + '</b>' + x.map((i) => '<div class="sitem"><div><b>' + esc(i.name) + '</b>' + qty(i) + '</div>' + (TAB === 'add' ? '<button class="lk" type="button" data-add="' + i.id + '">補貨</button>' : i.have < 1 ? '<span class="tag no">沒有了</span>' : '<div class="step"><button type="button" aria-label="減少' + esc(i.name) + '" data-m="' + i.id + '">−</button><b>' + (CART[i.id] || 0) + '</b><button type="button" aria-label="增加' + esc(i.name) + '" data-p="' + i.id + '">＋</button></div>') + '</div>').join('') + '</div>' : ''; }).join('') || '<div class="box">找不到。</div>';
-    const st = (id, d) => { const i = S.items.find((x) => x.id === id), n = Math.max(0, Math.min(i.have, (CART[id] || 0) + d)); if (n) CART[id] = n; else delete CART[id]; document.querySelector('[data-p="' + id + '"]').previousElementSibling.textContent = n; cart(); };
+    $('list').innerHTML = ks.map((k) => { const x = l.filter((i) => (TAB === 'add' ? i.area : i.io) === k); return x.length ? '<div class="box"><b>' + esc(k) + (k === '領用' ? '（用完就沒了，不用還）' : k === '借用' ? '（要還）' : '') + '</b>' + x.map((i) => '<div class="sitem"><div><b>' + esc(i.name) + '</b>' + qty(i) + '</div>' + (TAB === 'add' ? '<button class="lk" type="button" data-add="' + i.id + '">補貨</button>' : i.have + i.lost < 1 ? '<span class="tag no">沒有了</span>' : '<div class="step"><button type="button" aria-label="減少' + esc(i.name) + '" data-m="' + i.id + '">−</button><b>' + (CART[i.id] || 0) + '</b><button type="button" aria-label="增加' + esc(i.name) + '" data-p="' + i.id + '">＋</button></div>') + '</div>').join('') + '</div>' : ''; }).join('') || '<div class="box">找不到。</div>';
+    const st = (id, d) => { const i = S.items.find((x) => x.id === id), n = Math.max(0, Math.min(i.have + i.lost, (CART[id] || 0) + d)); if (n) CART[id] = n; else delete CART[id]; document.querySelector('[data-p="' + id + '"]').previousElementSibling.textContent = n; cart(); };
     document.querySelectorAll('[data-m]').forEach((b) => { b.onclick = () => st(b.dataset.m, -1); }); document.querySelectorAll('[data-p]').forEach((b) => { b.onclick = () => st(b.dataset.p, 1); });
-    document.querySelectorAll('[data-add]').forEach((b) => { b.onclick = () => { const i = S.items.find((x) => x.id === b.dataset.add), req = newReq(); ask('補貨：' + i.name, '現有 ' + i.have + ' ' + i.unit, '加進去', (o) => (/^[1-9]\d{0,3}$/.test(o.n) ? save('chkRefill', { req: req, item: i.id, n: Number(o.n), note: o.note }) : '數量要是 1 以上的整數。'), [{ n: 'n', t: '補了幾' + i.unit, k: 'number' }, { n: 'note', t: '說明（可不填）' }]); }; });
+    document.querySelectorAll('[data-add]').forEach((b) => { b.onclick = () => { const i = S.items.find((x) => x.id === b.dataset.add), req = newReq(), w = WHEN('什麼時候補的'); ask('補貨：' + i.name, '現有 ' + i.have + ' ' + i.unit, '加進去', (o) => (/^[1-9]\d{0,3}$/.test(o.n) ? save('chkRefill', { req: req, item: i.id, n: Number(o.n), note: o.note, at: pickAt(o, w) }) : '數量要是 1 以上的整數。'), [{ n: 'n', t: '補了幾' + i.unit, k: 'number' }, { n: 'note', t: '說明（可不填）' }, w]); }; });
   };
   const cart = () => { const ids = Object.keys(CART), low = ids.map((k) => S.items.find((i) => i.id === k)).filter((i) => i.have - CART[i.id] < i.need); foot(ids.length ? (low.length ? '<p class="err" style="font-size:15px;margin-bottom:6px">' + esc(low.map((i) => i.name).join('、')) + ' 會低於應有數量，記得補貨</p>' : '') + '<button class="btn" id="tk" type="button">下一步（' + ids.length + ' 樣）</button>' : ''); if (ids.length) $('tk').onclick = take; };
   if ($('q')) { $('q').oninput = (e) => { Q = e.target.value.trim(); list(); }; list(); }
   cart();
-  document.querySelectorAll('[data-b]').forEach((b) => { b.onclick = () => { const l = S.lent[b.dataset.b], req = newReq(); ask('歸還：' + l.name, '還沒還 ' + l.left + ' ' + l.unit, '確認歸還', (o) => { const g = Number(o.good || 0), d = Number(o.bad || 0); if (!Number.isInteger(g) || !Number.isInteger(d) || g < 0 || d < 0 || g + d < 1) return '要填還了幾' + l.unit + '。'; if (g + d > l.left) return '最多 ' + l.left + ' ' + l.unit + '。'; if (d && !o.note) return '有損壞或遺失，要寫說明。'; return save('chkReturn', { req: req, move: l.id, good: g, bad: d, note: o.note }); }, [{ n: 'good', t: '完好的', k: 'number', v: l.left }, { n: 'bad', t: '損壞或遺失的', k: 'number', v: 0 }, { n: 'note', t: '說明（有損壞才要寫）' }]); }; });
+  document.querySelectorAll('[data-b]').forEach((b) => { b.onclick = () => { const l = S.lent[b.dataset.b], req = newReq(), w = WHEN('什麼時候還的'); ask('歸還：' + l.name, '還沒還 ' + l.left + ' ' + l.unit, '確認歸還', (o) => { const g = Number(o.good || 0), d = Number(o.bad || 0); if (!Number.isInteger(g) || !Number.isInteger(d) || g < 0 || d < 0 || g + d < 1) return '要填還了幾' + l.unit + '。'; if (g + d > l.left) return '最多 ' + l.left + ' ' + l.unit + '。'; if (d && !o.note) return '有損壞或遺失，要寫說明。'; return save('chkReturn', { req: req, move: l.id, good: g, bad: d, note: o.note, at: pickAt(o, w) }); }, [{ n: 'good', t: '完好的', k: 'number', v: l.left }, { n: 'bad', t: '損壞或遺失的', k: 'number', v: 0 }, { n: 'note', t: '說明（有損壞才要寫）' }, w]); }; });
 }
 function take() {
-  const lines = Object.keys(CART).map((k) => ({ item: k, n: CART[k] })), its = lines.map((l) => S.items.find((i) => i.id === l.item)), lend = its.some((i) => i.io === '借用'), req = newReq();
-  ask('確認', its.map((i) => i.name + ' ' + CART[i.id] + ' ' + i.unit + '（' + i.io + '）').join('、'), '確認', (o) => { if (!o.use) return '要寫用途。'; if (lend && (!o.due || slash(o.due) < S.today)) return '要填歸還日期，不能早於今天。'; return save('chkTake', { req: req, lines: lines, use: o.use, due: slash(o.due) }); }, [{ n: 'use', t: '用途' }].concat(lend ? [{ n: 'due', t: '預計歸還日（借用的）', k: 'date', v: dash(S.today) }] : []));
+  const lines = Object.keys(CART).map((k) => ({ item: k, n: CART[k] })), its = lines.map((l) => S.items.find((i) => i.id === l.item)), lend = its.some((i) => i.io === '借用'), req = newReq(), w = WHEN('什麼時候拿的'), lost = its.filter((i) => i.lost);
+  ask('確認', its.map((i) => i.name + ' ' + CART[i.id] + ' ' + i.unit + '（' + i.io + '）').join('、') + (lost.length ? '。上次檢查' + lost.map((i) => i.name + '少 ' + i.lost).join('、') + '沒人登記；如果就是那時候拿的，把時間改成當時，就不會扣兩次。' : ''), '確認', (o) => { if (!o.use) return '要寫用途。'; if (lend && (!o.due || slash(o.due) < S.today)) return '要填歸還日期，不能早於今天。'; return save('chkTake', { req: req, lines: lines, use: o.use, due: slash(o.due), at: pickAt(o, w) }); }, [{ n: 'use', t: '用途' }].concat(lend ? [{ n: 'due', t: '預計歸還日（借用的）', k: 'date', v: dash(S.today) }] : [], [w]));
 }
 function save(fn, o) { const j = JOB; return api(fn, Object.assign({ id: S.id, site: S.site }, o)).then((s) => { dirty(); if (j !== JOB) return; S = s; CART = {}; drawStock(); }); }
 
@@ -333,9 +362,11 @@ function save(fn, o) { const j = JOB; return api(fn, Object.assign({ id: S.id, s
 function vHist() { head('紀錄・缺失', true); const put = (h) => { H = h; drawHist(); }; quick('hist', 'chkHistory', put, (h) => { if (!document.querySelector('dialog')) put(h); }); }
 function drawHist() {
   head(H.siteName + '　紀錄・缺失', true); const fill = (HOME.forms.find((f) => f.id === V.id && f.site === V.site) || {}).fill;
-  $('app').innerHTML = '<h2>還沒補齊的</h2>' + (H.fixes.length ? H.fixes.map((x, i) => '<div class="box"><b>' + esc(x.name) + '</b><p class="sub" style="margin:4px 0 8px">' + esc(x.text) + '<br>' + esc(x.since) + ' 發現，預計 ' + esc(x.due) + ' 補齊</p>' + (fill ? '<button class="btn line" type="button" data-f="' + i + '">已經補齊了</button>' : '') + '</div>').join('') : '<div class="box">沒有。</div>')
+  $('app').innerHTML = '<h2>還沒補齊的</h2>' + (H.fixes.length ? H.fixes.map((x, i) => '<div class="box"><b>' + esc(x.name) + '</b><p class="sub" style="margin:4px 0 8px">' + esc(x.text) + '<br>' + esc(x.since) + ' 發現，預計 ' + esc(x.due) + ' 補齊' + (x.have == null ? '' : '<br>現在 ' + x.have + '，應有 ' + x.need + (x.lent ? '，借出中 ' + x.lent : '') + (x.need - x.have - x.lent > 0 ? '，還少 ' + (x.need - x.have - x.lent) : '')) + '</p>' + (fill ? '<button class="btn line" type="button" data-f="' + i + '">已經補齊了</button>' : '') + '</div>').join('') : '<div class="box">沒有。</div>')
     + '<h2>檢查紀錄</h2>' + (H.recs.length ? '<div class="box">' + H.recs.map((r, i) => '<div class="sitem"><div><b>' + esc(r.day) + '</b><small>' + esc(r.by) + '　' + r.n + ' 項，' + (r.bad ? '異常 ' + r.bad : '全部正常') + '</small></div>' + (r.pdf ? '<button class="lk" type="button" data-pdf="' + i + '">下載 PDF</button>' : '<span class="tag">沒有 PDF</span>') + '</div>').join('') + '</div>' : '<div class="box">還沒有紀錄。</div>');
-  document.querySelectorAll('[data-f]').forEach((b) => { b.onclick = () => { const x = H.fixes[b.dataset.f], j = JOB; ask('補齊：' + x.name, x.text, '登記', (o) => (o.note ? api('chkFixed', V.id, V.site, x.id, o.note).then((h) => { dirty(); if (j === JOB) { H = h; drawHist(); } }) : '請寫怎麼補齊的。'), [{ n: 'note', t: '怎麼補齊的' }]); }; });
+  document.querySelectorAll('[data-f]').forEach((b) => { b.onclick = () => { const x = H.fixes[b.dataset.f], j = JOB, req = newReq(), w = WHEN('什麼時候補的'), gap = Math.max(0, x.need - x.have - x.lent);
+    ask('補齊：' + x.name, x.text, '登記', (o) => { if (!/^\d{1,4}$/.test(o.n)) return '要填補了或修好幾個，沒有增加就填 0。'; if (Number(o.n) === 0 && x.have != null && gap) return '還少 ' + gap + '，要填補了幾個。'; if (!o.note) return '請寫怎麼補齊的。';
+      return api('chkFixed', { id: V.id, site: V.site, req: req, fix: x.id, n: Number(o.n), note: o.note, at: pickAt(o, w) }).then((h) => { dirty(); if (j === JOB) { H = h; drawHist(); } }); }, [{ n: 'n', t: '補了或修好幾' + (x.unit || '個'), k: 'number', v: gap || '' }, { n: 'note', t: '怎麼補齊的' }, w]); }; });
   document.querySelectorAll('[data-pdf]').forEach((b) => { b.onclick = () => { b.disabled = true; b.textContent = '下載中…'; api('chkPdf', V.id, V.site, H.recs[b.dataset.pdf].id).then((p) => { const s = atob(p.b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([u], { type: 'application/pdf' })); a.download = p.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); b.textContent = '下載 PDF'; b.disabled = false; }, (e) => { const m = failed(e); if (!m) return; b.textContent = '再試一次'; b.disabled = false; ask('下載失敗', m, '知道了', () => {}); }); }; });
 }
 
