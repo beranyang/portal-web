@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Version: 2027.01.01_23.12 -->
+<!-- Version: 2027.01.01_23.38 -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
@@ -60,11 +60,11 @@ footer{color:var(--sub);font-size:13px;text-align:center;margin-top:20px}
 <header><button id="back" type="button" hidden>‹ 返回</button><h1 id="ttl">每月檢查</h1><button id="out" type="button" hidden>登出</button></header>
 <main id="app"><p class="sub">讀取中…</p></main>
 <div class="foot" id="foot" hidden><div id="fin"></div></div>
-<script src="check-config.js?v=2027.01.01_23.12"></script>
+<script src="check-config.js?v=2027.01.01_23.38"></script>
 <script>
-// Version: 2027.01.01_23.12
+// Version: 2027.01.01_23.38
 // 品項、數量、廠別名稱、姓名都在登入後才由後端給，這個檔不寫。
-const CFG = window.CHECK_CONFIG || {}, VER = '2027.01.01_23.12', $ = (i) => document.getElementById(i);
+const CFG = window.CHECK_CONFIG || {}, VER = '2027.01.01_23.38', $ = (i) => document.getElementById(i);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const NONCE = 'checkNonce_v1', DONE = 'checkDone_v1', DRAFT = 'checkDraft_v1';
 const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }, del(k) { try { localStorage.removeItem(k); } catch (e) { /* 無妨 */ } } };
@@ -79,11 +79,21 @@ function post(fn, args, write) {
   if (!CFG.api) return Promise.reject(new Error('這一頁還沒設定完成，請聯絡管理者。'));
   const stop = new AbortController(), t = setTimeout(() => stop.abort(), write ? WAIT * 2 : WAIT);
   const lost = () => { throw Object.assign(new Error(write ? '沒有等到回覆，可能已經存進去了。再按一次就好，不會重複記錄。' : '連不上，請檢查網路後再試。'), { lost: true }); };
-  return fetch(CFG.api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ v: VER, fn: fn, args: args }), signal: stop.signal })
+  return fetch(CFG.api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ v: VER, fn: fn, args: args }), signal: stop.signal, keepalive: fn === 'chkSeen' })
     .then((r) => r.json()).catch(lost).finally(() => clearTimeout(t))
     .then((o) => { if (!o.ok) throw new Error(o.error || '後端沒有回應'); return o.data; });
 }
 const api = (fn, ...a) => post(fn, [DEV].concat(a), /^chk(Submit|Take|Return|Refill|Fixed)$/.test(fn));
+/**
+ * 領借、歸還、補貨、補齊：上次沒等到回覆（不知道存了沒），關掉視窗再填一樣的內容時，沿用原來的送出編號，後端認得是同一筆，不會記兩次。
+ */
+const PEND = 'checkPend_v1';
+function send(fn, o) {
+  const k = JSON.stringify([fn, Object.assign({}, o, { req: '' })]); let p = null; try { p = JSON.parse(ls.get(PEND) || 'null'); } catch (e) { /* 當作沒有 */ }
+  if (p && p.k === k && Date.now() - p.t < 1800000) o.req = p.r;
+  return api(fn, o).then((r) => { if (p && p.r === o.req) ls.del(PEND); return r; }, (e) => { if (e.lost) ls.set(PEND, JSON.stringify({ k: k, r: o.req, t: Date.now() })); throw e; });
+}
+const twice = (r) => { if (r.repeat) $('app').insertAdjacentHTML('afterbegin', '<div class="note">這一筆剛才就存好了，沒有再記一次。</div>'); };
 /** 登入過期 → 回登入畫面（填到一半的留著）；其他錯誤回傳文字。 */
 function failed(e) { const m = e.message || String(e); if (m.indexOf('[需要重新驗證]') === 0) { login(m.slice(8)); return ''; } return m.replace(/^\[[^\]]+\]/, ''); }
 
@@ -128,11 +138,11 @@ let LT = null;
 function ticket(t) {
   let n = ''; try { const o = JSON.parse(ls.get(NONCE) || '{}'); if (Date.now() - o.t < 600000) n = o.n; } catch (e) { /* 當作沒有 */ } ls.del(NONCE);
   dropSnap(); $('app').innerHTML = '<p class="sub">登入中…</p>';
-  post('chkLogin', [t, n, DEV]).then((r) => { if (!r.ok) { login(r.message); return; } if (r.home) keepSnap(r.home); ls.set(DONE, String(Date.now())); if (window.opener) try { window.close(); } catch (e) { /* 留著用 */ } start(); }, (e) => login(e.message));
+  post('chkLogin', [t, n, DEV]).then((r) => { if (!r.ok) { login(r.message); return; } if (r.home) keepSnap(r.home); ls.set(DONE, String(Date.now())); post('chkSeen', [DEV]).catch(() => {}); if (window.opener) try { window.close(); } catch (e) { /* 留著用 */ } start(); }, (e) => login(e.message));
 }
 addEventListener('message', (e) => { const t = e.data && (e.data.loginTicket || e.data.ptwTicket); if (ME || typeof t !== 'string' || !/^[A-Za-z0-9_.=-]{20,2000}$/.test(t)) return; if (LT) try { LT.close(); } catch (x) { /* 關不掉就算了 */ } ticket(t); });
 addEventListener('storage', (e) => { if (e.key === DONE && !ME) start(); });
-$('out').onclick = () => ask('登出這台裝置？', draft() ? '填到一半還沒送出的檢查會一起清掉。' : '', '登出', () => { ls.del(DRAFT); post('chkLogout', [DEV]).finally(() => login('已登出。')); });
+$('out').onclick = () => ask('登出這台裝置？', draft() ? '填到一半還沒送出的檢查會一起清掉。' : '', '登出', () => { ls.del(DRAFT); ls.del(PEND); post('chkLogout', [DEV]).finally(() => login('已登出。')); });
 
 /* ---------- 畫面框架 ---------- */
 function head(t, back) { $('ttl').textContent = t; $('back').hidden = !back; }
@@ -356,7 +366,7 @@ function take() {
   const lines = Object.keys(CART).map((k) => ({ item: k, n: CART[k] })), its = lines.map((l) => S.items.find((i) => i.id === l.item)), lend = its.some((i) => i.io === '借用'), req = newReq(), w = WHEN('什麼時候拿的'), lost = its.filter((i) => i.lost);
   ask('確認', its.map((i) => i.name + ' ' + CART[i.id] + ' ' + i.unit + '（' + i.io + '）').join('、') + (lost.length ? '。上次檢查' + lost.map((i) => i.name + '少 ' + i.lost).join('、') + '沒人登記；如果就是那時候拿的，把時間改成當時，就不會扣兩次。' : ''), '確認', (o) => { if (!o.use) return '要寫用途。'; if (lend && (!o.due || slash(o.due) < S.today)) return '要填歸還日期，不能早於今天。'; return save('chkTake', { req: req, lines: lines, use: o.use, due: slash(o.due), at: pickAt(o, w) }); }, [{ n: 'use', t: '用途' }].concat(lend ? [{ n: 'due', t: '預計歸還日（借用的）', k: 'date', v: dash(S.today) }] : [], [w]));
 }
-function save(fn, o) { const j = JOB; return api(fn, Object.assign({ id: S.id, site: S.site }, o)).then((s) => { dirty(); if (j !== JOB) return; S = s; CART = {}; drawStock(); }); }
+function save(fn, o) { const j = JOB; return send(fn, Object.assign({ id: S.id, site: S.site }, o)).then((s) => { dirty(); if (j !== JOB) return; S = s; CART = {}; drawStock(); twice(s); }); }
 
 /* ---------- 紀錄、缺失 ---------- */
 function vHist() { head('紀錄・缺失', true); const put = (h) => { H = h; drawHist(); }; quick('hist', 'chkHistory', put, (h) => { if (!document.querySelector('dialog')) put(h); }); }
@@ -366,7 +376,7 @@ function drawHist() {
     + '<h2>檢查紀錄</h2>' + (H.recs.length ? '<div class="box">' + H.recs.map((r, i) => '<div class="sitem"><div><b>' + esc(r.day) + '</b><small>' + esc(r.by) + '　' + r.n + ' 項，' + (r.bad ? '異常 ' + r.bad : '全部正常') + '</small></div>' + (r.pdf ? '<button class="lk" type="button" data-pdf="' + i + '">下載 PDF</button>' : '<span class="tag">沒有 PDF</span>') + '</div>').join('') + '</div>' : '<div class="box">還沒有紀錄。</div>');
   document.querySelectorAll('[data-f]').forEach((b) => { b.onclick = () => { const x = H.fixes[b.dataset.f], j = JOB, req = newReq(), w = WHEN('什麼時候補的'), gap = Math.max(0, x.need - x.have - x.lent);
     ask('補齊：' + x.name, x.text, '登記', (o) => { if (!/^\d{1,4}$/.test(o.n)) return '要填補了或修好幾個，沒有增加就填 0。'; if (Number(o.n) === 0 && x.have != null && gap) return '還少 ' + gap + '，要填補了幾個。'; if (!o.note) return '請寫怎麼補齊的。';
-      return api('chkFixed', { id: V.id, site: V.site, req: req, fix: x.id, n: Number(o.n), note: o.note, at: pickAt(o, w) }).then((h) => { dirty(); if (j === JOB) { H = h; drawHist(); } }); }, [{ n: 'n', t: '補了或修好幾' + (x.unit || '個'), k: 'number', v: gap || '' }, { n: 'note', t: '怎麼補齊的' }, w]); }; });
+      return send('chkFixed', { id: V.id, site: V.site, req: req, fix: x.id, n: Number(o.n), note: o.note, at: pickAt(o, w) }).then((h) => { dirty(); if (j === JOB) { H = h; drawHist(); twice(h); } }); }, [{ n: 'n', t: '補了或修好幾' + (x.unit || '個'), k: 'number', v: gap || '' }, { n: 'note', t: '怎麼補齊的' }, w]); }; });
   document.querySelectorAll('[data-pdf]').forEach((b) => { b.onclick = () => { b.disabled = true; b.textContent = '下載中…'; api('chkPdf', V.id, V.site, H.recs[b.dataset.pdf].id).then((p) => { const s = atob(p.b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([u], { type: 'application/pdf' })); a.download = p.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); b.textContent = '下載 PDF'; b.disabled = false; }, (e) => { const m = failed(e); if (!m) return; b.textContent = '再試一次'; b.disabled = false; ask('下載失敗', m, '知道了', () => {}); }); }; });
 }
 
