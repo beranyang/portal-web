@@ -163,7 +163,7 @@ function vHome() {
     const dr = draft();
     $('app').innerHTML = '<p class="sub">' + esc(h.name) + '，你好<span id="upd"></span></p>' + (h.forms.length ? h.forms.map((f, i) => {
       if (!f.fill) return '<div class="box off"><div class="row"><span>' + esc(f.siteName) + '　' + esc(f.title) + '</span><span class="tag">還沒開放</span></div><p class="sub" style="margin:4px 0 0">' + (f.n ? '品項 ' + f.n + ' 項' : '還沒有品項清單，先留位置') + '</p></div>';
-      const on = dr && dr.id === f.id && dr.site === f.site;
+      const on = dr && dr.id === f.id && dr.site === f.site && (Object.keys(dr.ans).length || Object.keys(dr.photos).length);
       return '<div class="box"><div class="row"><span>' + esc(f.siteName) + '　' + esc(f.title) + '</span>' + (f.done ? '<span class="tag ok">✓ 本月已完成</span>' : '<span class="tag no">本月還沒做</span>') + '</div>'
         + '<p class="sub" style="margin:4px 0 10px">' + (f.last ? '上次 ' + esc(f.last.day) + '　' + esc(f.last.by) + (f.last.bad ? '，異常 ' + f.last.bad + ' 項' : '，全部正常') : '還沒有紀錄') + (f.open === '測試' ? '　（測試中，同事看不到）' : '') + '</p>'
         + (f.fixes ? '<p class="note">還有 ' + f.fixes + ' 項缺失沒有補齊</p>' : '')
