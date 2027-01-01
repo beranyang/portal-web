@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Version: 2027.01.01_23.38 -->
+<!-- Version: 2027.01.02_03.05 -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
@@ -60,11 +60,11 @@ footer{color:var(--sub);font-size:13px;text-align:center;margin-top:20px}
 <header><button id="back" type="button" hidden>‹ 返回</button><h1 id="ttl">每月檢查</h1><button id="out" type="button" hidden>登出</button></header>
 <main id="app"><p class="sub">讀取中…</p></main>
 <div class="foot" id="foot" hidden><div id="fin"></div></div>
-<script src="check-config.js?v=2027.01.01_23.38"></script>
+<script src="check-config.js?v=2027.01.02_03.05"></script>
 <script>
-// Version: 2027.01.01_23.38
+// Version: 2027.01.02_03.05
 // 品項、數量、廠別名稱、姓名都在登入後才由後端給，這個檔不寫。
-const CFG = window.CHECK_CONFIG || {}, VER = '2027.01.01_23.38', $ = (i) => document.getElementById(i);
+const CFG = window.CHECK_CONFIG || {}, VER = '2027.01.02_03.05', $ = (i) => document.getElementById(i);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const NONCE = 'checkNonce_v1', DONE = 'checkDone_v1', DRAFT = 'checkDraft_v1';
 const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }, del(k) { try { localStorage.removeItem(k); } catch (e) { /* 無妨 */ } } };
@@ -301,7 +301,7 @@ function vSign() {
   const bad = F.items.filter((i) => D.ans[i.id].r !== 'ok'), same = HOME.forms.find((x) => x.id === F.id && x.site === F.site), dup = same && same.done && same.done.month === D.day.slice(0, 7).replace('/', '');
   $('app').innerHTML = '<div class="box"><div class="row"><span>' + esc(F.siteName) + '　' + F.items.length + ' 項</span><span class="tag ' + (bad.length ? 'no' : 'ok') + '">' + (bad.length ? '異常 ' + bad.length + ' 項' : '全部正常') + '</span></div>' + bad.map((i) => '<div class="sitem"><div><b>' + esc(i.name) + '</b><small>可用 ' + D.ans[i.id].have + '／應有 ' + i.need + '；' + esc(D.ans[i.id].note) + '</small></div></div>').join('') + '</div>'
     + '<div class="box"><label style="margin-top:0">檢查日期<input type="date" id="day" value="' + dash(D.day) + '" max="' + dash(F.today) + '"></label><p class="sub" style="margin:6px 0 0">最多可以補送 ' + F.lateDays + ' 天前做的檢查。</p>'
-    + (dup || D.again ? '<label>本月已經做過，再做一次的原因<input id="again" maxlength="200" value="' + esc(D.again) + '"></label>' : '') + '<label>備註（可不填）<input id="note" maxlength="500" value="' + esc(D.note) + '"></label></div>'
+    + (dup || D.again ? '<label>本月已經做過，再做一次的原因<input id="again" maxlength="200" value="' + esc(D.again) + '"></label>' : '') + '<label>本月維護保養做了什麼<textarea id="care" maxlength="200" rows="2" placeholder="例如：擦拭、歸位、試運轉正常">' + esc(D.care || '') + '</textarea></label><label>備註（可不填）<input id="note" maxlength="500" value="' + esc(D.note) + '"></label></div>'
     + '<div class="box"><div class="row"><span>' + esc(ME.name) + ' 簽名</span><button class="lk" id="clr" type="button">清除重簽</button></div><canvas id="pad"></canvas></div><div class="note red" id="msg" hidden></div>';
   const c = $('pad'), g = c.getContext('2d'); let ink = 0, last = null;
   const clear = () => { c.width = c.clientWidth * 2; c.height = 360; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.lineWidth = 5; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#111'; ink = 0; };
@@ -310,16 +310,16 @@ function vSign() {
   c.onpointerdown = (e) => { c.setPointerCapture(e.pointerId); last = at(e); $('msg').hidden = true; };
   c.onpointermove = (e) => { if (!last) return; const p = at(e); g.beginPath(); g.moveTo(last[0], last[1]); g.lineTo(p[0], p[1]); g.stroke(); ink += Math.hypot(p[0] - last[0], p[1] - last[1]); last = p; };
   c.onpointerup = c.onpointercancel = () => { last = null; };
-  $('day').onchange = (e) => { if (e.target.value) { D.day = slash(e.target.value); keep(); } }; $('note').oninput = (e) => { D.note = e.target.value; keep(); }; if ($('again')) $('again').oninput = (e) => { D.again = e.target.value; keep(); };
+  $('day').onchange = (e) => { if (e.target.value) { D.day = slash(e.target.value); keep(); } }; $('note').oninput = (e) => { D.note = e.target.value; keep(); }; $('care').oninput = (e) => { D.care = e.target.value; $('msg').hidden = true; keep(); }; if ($('again')) $('again').oninput = (e) => { D.again = e.target.value; keep(); };
   foot('<button class="btn" id="send" type="button">送出</button>');
   // 填的時候有沒有人動過：背景看一次，有的話趁還沒簽名先回去看那幾項
   const jj = JOB, again = (f) => { setPack('form', f); const l = recheck(f); if (!l.length) return false; F = f; history.back(); setTimeout(() => ask('有 ' + l.length + ' 項要再看一次', l.join('、') + '：剛剛有人動過，只要再看這' + (l.length > 1 ? '幾' : '一') + '項，其他都留著。', '知道了', () => { const r = document.querySelector('.it .note.red'); if (r) r.closest('.it').scrollIntoView({ behavior: 'smooth' }); }), 300); return true; };
   api('chkForm', F.id, F.site).then((f) => { if (jj === JOB && !BUSY) again(f); }, () => {});
   const say = (m) => { $('msg').textContent = m; $('msg').hidden = !m; if (m) $('msg').scrollIntoView({ block: 'center' }); };
   $('send').onclick = () => {
-    if (BUSY) return; if (ink < 150) { say('請先簽名。'); return; } if ($('again') && !D.again.trim()) { say('請寫再做一次的原因。'); return; }
+    if (BUSY) return; if (String(D.care || '').trim().length < 2) { say('請寫本月維護保養做了什麼。'); return; } if (ink < 150) { say('請先簽名。'); return; } if ($('again') && !D.again.trim()) { say('請寫再做一次的原因。'); return; }
     BUSY = true; say(''); $('send').disabled = true; $('send').textContent = '送出中，請不要關掉…'; const j = JOB;
-    api('chkSubmit', { id: D.id, site: D.site, ver: F.ver, req: D.req, day: D.day, ans: D.ans, photos: D.photos, note: D.note, again: D.again, sign: c.toDataURL('image/png') }).then((r) => {
+    api('chkSubmit', { id: D.id, site: D.site, ver: F.ver, req: D.req, day: D.day, ans: D.ans, photos: D.photos, note: D.note, care: D.care, again: D.again, sign: c.toDataURL('image/png') }).then((r) => {
       ls.del(DRAFT); const id = D.id, site = D.site; D = null; dirty(); api('chkMakePdf', id, site, r.rec.id).catch(() => {});   // 背景做 PDF；沒做成，下載時會現做
       if (j !== JOB) return; history.replaceState({ v: 'done', r: r, id: V.id, site: V.site }, ''); show(history.state);
     }, (e) => {
