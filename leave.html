@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<!-- Version: 2027.01.02_19.27 -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://script.google.com" crossorigin>
+<title>請假查詢</title>
+<style>
+:root{color-scheme:light dark;--ink:#15211f;--sub:#5b6b68;--line:#dfe6e4;--bg:#f3f6f5;--card:#fff;--brand:#0f5c55;--ok-bg:#e6f2ef;--on:#fff;--dot:#b3261e;--warn:#a04a00;--warn-bg:#fff4e5;--err:#b3261e;--err-bg:#fdecea}
+@media (prefers-color-scheme:dark){:root{--ink:#e8efed;--sub:#9fb0ac;--line:#2b3a37;--bg:#111817;--card:#1a2422;--brand:#5cc7ba;--ok-bg:#173330;--on:#06201d;--dot:#c5352c;--warn:#ffc078;--warn-bg:#3a2a12;--err:#ff8a80;--err-bg:#3b1d1a}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
+main{max-width:600px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) 14px calc(32px + env(safe-area-inset-bottom))}
+.back{display:inline-block;color:var(--brand);text-decoration:none;min-height:44px;padding:9px 12px 9px 2px}
+.top{display:flex;align-items:center;gap:10px;margin:0 2px 12px}
+.top>div{flex:1;min-width:0}
+h1{font-size:23px;margin:0;line-height:1.3}
+h2{font-size:18px;margin:0 0 10px}
+p{margin:0 0 14px}
+.sub{color:var(--sub);font-size:15px}
+.out{font:inherit;font-size:16px;color:var(--brand);background:none;border:0;min-height:44px;padding:6px 4px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 12px}
+.big{font-size:19px;margin:0}.big b{font-size:46px;line-height:1.1;color:var(--brand);font-weight:700;margin-right:5px}.big b+span{margin-right:12px}
+.foot{margin:12px 0 0}
+.row{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+h2+.row{border-top:0;padding-top:0}.row:last-child{padding-bottom:0}
+.row>:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.row small{display:block;color:var(--sub);font-size:15px}
+.raw{white-space:pre-wrap}
+.tag{flex:none;font-size:15px;font-weight:600;border-radius:99px;padding:3px 12px;background:var(--bg);color:var(--sub)}
+.ok{background:var(--ok-bg);color:var(--brand)}.wait,.move{background:var(--warn-bg);color:var(--warn)}.no{background:var(--err-bg);color:var(--err)}
+.g{display:block;width:100%;min-height:54px;border:0;border-radius:10px;background:#1a73e8;color:#fff;font:inherit;font-weight:600;padding:13px;text-align:center;text-decoration:none}
+.line{display:block;width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--brand);font:inherit;font-weight:600;padding:10px;margin:0 0 12px}
+.w{background:var(--warn-bg);color:var(--warn);border-radius:12px;padding:10px 12px;font-size:16px}
+.fold{position:sticky;top:0;z-index:1;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:7px;background:var(--bg);margin:0 -14px 2px;padding:10px 14px 10px}
+.fold button{position:relative;font:inherit;font-size:15px;line-height:1.35;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:12px;min-height:76px;padding:9px 0 7px;white-space:nowrap}
+.fold svg{display:block;width:26px;height:26px;margin:0 auto 4px;color:var(--brand);stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.fold .on{background:var(--brand);border-color:var(--brand);color:var(--on);font-weight:600}.fold .on svg{color:inherit}
+.cnt{position:absolute;top:-7px;right:-4px;min-width:24px;height:24px;line-height:24px;border-radius:99px;padding:0 6px;background:var(--dot);color:#fff;font-size:14px;font-weight:600}
+.hello{text-align:center;padding-top:48px}
+label{display:block;font-weight:600;margin-bottom:6px}
+select{width:100%;min-height:50px;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:0 10px}
+.sw{flex:none;font:inherit;font-size:16px;min-height:44px;min-width:92px;border-radius:99px;border:1px solid var(--line);background:var(--bg);color:var(--sub);padding:4px 14px}
+.sw[aria-pressed=true]{background:var(--ok-bg);color:var(--brand);border-color:var(--brand);font-weight:600}
+.sw:disabled{opacity:.5}
+</style>
+</head>
+<body>
+<main id="app"><p class="hello sub">讀取中…</p></main>
+<script src="leave-config.js?v=2027.01.02_19.27"></script>
+<script>
+// Version: 2027.01.02_19.27
+// 這一頁沒有公司資料：登入後才向後端拿「自己的」天數和請假紀錄。資料只留在畫面上，不存在手機裡；存的只有登入狀態。
+(function () {
+  'use strict';
+  var CFG = window.LEAVE_CONFIG || {}, VERSION = '2027.01.02_19.27';
+  var SES = 'leaveSession_v1', NONCE = 'leaveNonce_v1', DONE = 'leaveDone_v1', VIA = 'leaveVia_v1', SSO = 'portalSso_v1';
+  var HOME = location.origin + location.pathname, TAG = '[需要登入]', STALE = '[要重新整理]';
+  var app = document.getElementById('app'), data = null, turn = 0, seen = 0;
+  function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  function del(k) { try { localStorage.removeItem(k); } catch (e) { /* 無妨 */ } }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function json(s) { try { return JSON.parse(s || 'null'); } catch (e) { return null; } }
+  function session() { var o = json(get(SES)); return o && o.st && o.exp > Date.now() ? o.st : ''; }
+  function sso() { return json(get(SSO)); }
+  function on(id, f) { var e = document.getElementById(id); if (e) e.onclick = f; }
+
+  function post(fn, args) {
+    var stop = new AbortController(), timer = setTimeout(function () { stop.abort(); }, 60000);
+    function lost() { throw new Error(stop.signal.aborted ? '等太久沒有回應，請再試一次。' : '連不上，請檢查網路再試一次。'); }
+    return fetch(CFG.api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args, v: VERSION }), redirect: 'follow', signal: stop.signal })
+      .then(function (r) { return r.ok ? r.json() : lost(); }).catch(lost)
+      .then(function (o) { clearTimeout(timer); if (!o || !o.ok) throw new Error((o && o.error) || '系統沒有回應，請再試一次。'); return o.data; }, function (e) { clearTimeout(timer); throw e; });
+  }
+
+  // 有從入口登入過的裝置才顯示，其他人點了也進不去
+  function back() { return sso() ? '<a class="back" href="./">‹ 入口</a>' : ''; }
+  function plain(html) { app.innerHTML = back() + '<div class="hello"><h1>請假查詢</h1><p></p>' + html + '</div>'; }
+
+  // ---- 登入 ----
+  function login(note) {
+    turn++; data = null; cur = 'pto'; del(SES); del(VIA);
+    if (/\bLine\//i.test(navigator.userAgent)) { plain('<p>LINE 裡面不能用 Google 登入。</p><a class="g" href="' + esc(HOME + '?openExternalBrowser=1') + '">改用手機瀏覽器開啟</a>'); return; }
+    plain((note ? '<p class="w" role="alert">' + esc(note) + '</p>' : '<p>登入後只看得到自己的假。</p>') + '<button class="g" id="g" type="button">用 Google 登入</button><p></p><p class="sub">請用公司登記的 Google 帳號。</p>');
+    on('g', function () {
+      var b = new Uint8Array(18); crypto.getRandomValues(b);
+      var n = btoa(String.fromCharCode.apply(null, b)).replace(/\+/g, '-').replace(/\//g, '_');
+      if (!set(NONCE, JSON.stringify({ n: n, t: Date.now() }))) { plain('<p class="w">這個瀏覽器不能保存登入（可能是無痕模式），請改用一般瀏覽器開啟。</p>'); return; }
+      location.href = CFG.login + '?a=' + CFG.app + '&n=' + n;
+    });
+  }
+  function finish(ticket) {
+    plain('<p class="sub">正在確認 Google 帳號…</p>');
+    var o = json(get(NONCE)) || {}; del(NONCE);
+    post('leaveWebLogin', [ticket, Date.now() - (o.t || 0) < 600000 ? o.n || '' : '']).then(function (r) {
+      if (!set(SES, JSON.stringify(r))) { login('這個瀏覽器不能保存登入，請改用一般瀏覽器開啟。'); return; }
+      if ((sso() || {})[CFG.app]) set(VIA, '1'); else del(VIA);   // 從入口帶進來的：入口登出時這裡也要登出
+      set(DONE, String(Date.now()));
+      load('');
+    }, function (e) { login(clean(e)); });
+  }
+  function clean(e) { return String((e && e.message) || e).replace(TAG, '').replace(STALE, '').trim(); }
+  function gone() { if (get(VIA) && !(sso() || {})[CFG.app]) { login(''); return true; } return false; }
+  function fail(e, again) {
+    var m = String((e && e.message) || e);
+    if (m.indexOf(TAG) >= 0) { login(clean(e)); return; }
+    var fresh = m.indexOf(STALE) >= 0;
+    plain('<p class="w" role="alert">' + esc(clean(e)) + '</p><button class="g" id="r" type="button">' + (fresh ? '重新整理' : '再試一次') + '</button>');
+    on('r', fresh ? function () { location.reload(); } : again);
+  }
+
+  // ---- 資料 ----
+  function load(code) {
+    var me = ++turn, st = session();
+    if (!st) { login(''); return; }
+    if (!data) plain('<p class="sub">正在讀取，約 3 秒…</p>');
+    post('leaveWebGet', [st, code]).then(function (d) { if (me !== turn) return; data = d; seen = Date.now(); draw(); }, function (e) { if (me === turn) fail(e, function () { data = null; load(code); }); });
+  }
+  /** 1 天＝8 小時：0.375 → 3 小時、29.75 → 29 天 6 小時 */
+  function parts(days) { var h = Math.round((Number(days) || 0) * 16) / 2, d = Math.floor(h / 8); return [d, Math.round((h - d * 8) * 2) / 2]; }
+  function span(days) { var p = parts(days); return p[0] && p[1] ? p[0] + ' 天 ' + p[1] + ' 小時' : p[1] ? p[1] + ' 小時' : p[0] + ' 天'; }
+  function big(days) { var p = parts(days), h = ''; if (p[0] || !p[1]) h += '<b>' + p[0] + '</b><span>天</span>'; if (p[1]) h += '<b>' + p[1] + '</b><span>小時</span>'; return h; }
+  function when(a, b) {
+    if (!a) return '';
+    var w = '日一二三四五六'.charAt(new Date(a.replace(/\//g, '-') + 'T00:00:00').getDay());
+    return !b || a === b ? a + '（' + w + '）' : a + '～' + (a.slice(0, 5) === b.slice(0, 5) ? b.slice(5) : b);
+  }
+  function used(x) { var t = []; if (x.ok) t.push('已准 ' + span(x.ok)); if (x.wait) t.push('待審 ' + span(x.wait)); return t.join('、') || '今年還沒請'; }
+  var TAGS = { ok: '已准', wait: '待審', no: '沒有准', move: '改日期', other: '處理中' };
+  // ---- 母頁（上面一排）和各自的子頁 ----
+  var PAGES = [
+    { k: 'pto', t: '特休', i: '<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M16 3v4M8 3v4M4 11h16M9.5 16l2 2 3.5-3.5"/>' },
+    { k: 'etc', t: '其他假', i: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h4"/>' },
+    { k: 'log', t: '請假紀錄', i: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>' },
+    { k: 'set', t: '開放名單', admin: true, i: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20v-1a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v1M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3a5 5 0 0 1 3 4.7v1"/>' },
+  ], cur = 'pto';
+  try { cur = sessionStorage.getItem('leaveTab_v1') || cur; } catch (e) { /* 從第一頁開始 */ }
+  /** 還沒決定的：待審，和日期還沒過的「改日期」 */
+  function undone(r) {
+    var n = new Date(), today = n.getFullYear() + '/' + String(n.getMonth() + 101).slice(1) + '/' + String(n.getDate() + 100).slice(1);
+    return r.s === 'wait' || (r.s === 'move' && String(r.to || r.from) >= today);
+  }
+  function fold(d) {
+    var n = d.view ? d.view.list.filter(undone).length : 0, list = PAGES.filter(function (p) { return !p.admin || d.admin; });
+    if (!list.some(function (p) { return p.k === cur; })) cur = 'pto';
+    return '<div class="fold" role="group" aria-label="類別">' + list.map(function (p) {
+      var c = p.k === 'log' && n ? n : 0;
+      return '<button type="button" data-k="' + p.k + '" aria-pressed="' + (p.k === cur) + '"' + (p.k === cur ? ' class="on"' : '') + (c ? ' aria-label="' + p.t + '，' + c + ' 筆還沒決定"' : '') + '><svg viewBox="0 0 24 24" aria-hidden="true">' + p.i + '</svg>' + p.t + (c ? '<span class="cnt">' + c + '</span>' : '') + '</button>';
+    }).join('') + '</div>';
+  }
+  function box(title, html) { return '<section class="box"><h2>' + title + '</h2>' + html + '</section>'; }
+  function row(r) {
+    return '<div class="row"><div>' + esc(r.type || '請假') + ' ' + span(r.days) + '<small>' + esc(when(r.from, r.to)) + '</small>' + (r.why && !r.raw ? '<small>' + esc(r.why) + '</small>' : '')
+      + (r.raw ? '<small class="raw">' + esc(r.raw) + '</small>' : '') + '</div><span class="tag ' + (TAGS[r.s] ? r.s : 'other') + '">' + (TAGS[r.s] || TAGS.other) + '</span></div>';
+  }
+  var SUB = {
+    pto: function (v) {
+      var p = v.pto;
+      if (p.none) return box('特休', '<p class="sub">沒有特休。</p>');
+      if (!p.period && !p.left) return box('特休', '<p class="sub">還沒有特休，到職滿 6 個月開始有。</p>');
+      return box('特休還可以請', '<p class="big">' + big(p.left) + '</p>' + (p.wait ? '<p class="sub foot">另有 ' + span(p.wait) + '待審，還沒扣。</p>' : ''))
+        + box('這一期怎麼算', (p.period ? '<div class="row"><div>期間</div><div>' + esc(p.period.replace(' ~ ', '～')) + '</div></div>' : '')
+          + '<div class="row"><div>本期給</div><div><b>' + span(p.grant) + '</b></div></div><div class="row"><div>前期沒休完</div><div><b>' + span(p.carry) + '</b></div></div><div class="row"><div>已經用掉</div><div><b>' + span(p.used) + '</b></div></div>');
+    },
+    etc: function (v) {
+      function one(t, x) { return '<div class="row"><div>' + t + '<small>' + used(x) + '</small></div><div>剩 <b>' + span(x.left) + '</b></div></div>'; }
+      function two(t, n) { return '<div class="row"><div>' + t + '</div><div>' + (n ? '已准 ' + span(n) : '<span class="sub">今年還沒請</span>') + '</div></div>'; }
+      return box(esc(v.year) + ' 年其他假', one('事假', v.personal) + one('病假', v.sick) + two('婚假', v.wedding) + two('喪假', v.funeral));
+    },
+    log: function (v) {
+      var open = v.list.filter(undone), years = [], h = open.length ? box('還沒決定', open.map(row).join('')) : '';
+      v.list.forEach(function (r) { if (open.indexOf(r) >= 0) return; var y = String(r.from).slice(0, 4), g = years.filter(function (x) { return x.y === y; })[0]; if (!g) years.push(g = { y: y, l: [] }); g.l.push(r); });
+      return h + years.map(function (g) { return box(g.y ? g.y + ' 年' : '其他', g.l.map(row).join('')); }).join('') || box('請假紀錄', '<p class="sub">沒有請假紀錄。</p>');
+    },
+  };
+  function setPage(d) {
+    return box('開放給誰查詢（' + d.people.filter(function (p) { return p.open; }).length + ' 人）', '<p class="sub">打開的人用 Google 登入後，只看得到自己的假。</p><p class="w" id="bad" role="alert" hidden></p>'
+      + d.people.map(function (p) { return '<div class="row"><div>' + esc(p.name) + (p.mail ? '' : '<small>人員名錄沒有 Email</small>') + '</div><button class="sw" type="button" data-c="' + esc(p.code) + '" aria-pressed="' + p.open + '"' + (p.mail || p.open ? '' : ' disabled') + ' aria-label="' + esc(p.name) + '">' + (p.open ? '已開放' : '沒開放') + '</button></div>'; }).join(''));
+  }
+  function draw() {
+    var d = data, v = d.view, h = back() + '<div class="top"><div><h1>' + (d.admin ? '請假查詢' : '我的假') + '</h1><div class="sub">' + esc(d.admin ? '管理者' : v.name) + '</div></div><button class="out" id="out" type="button">登出</button></div>';
+    h += fold(d);
+    if (d.admin && cur === 'set') h += setPage(d);
+    else {
+      if (d.admin) h += '<section class="box"><label for="who">看誰的假</label><select id="who"><option value="">請選擇</option>' + d.people.map(function (p) { return '<option value="' + esc(p.code) + '"' + (p.code === d.code ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select><div id="busy" class="sub" role="status"></div></section>';
+      if (v) h += SUB[cur](v) + '<p class="sub" style="text-align:center">資料時間 ' + esc(String(v.at).slice(0, 16)) + '</p>';
+    }
+    app.innerHTML = h;
+    on('out', function () { login(''); });
+    [].forEach.call(document.querySelectorAll('.fold button'), function (b) { b.onclick = function () {
+      cur = b.getAttribute('data-k'); try { sessionStorage.setItem('leaveTab_v1', cur); } catch (e) { /* 記不住就回第一頁 */ }
+      draw(); scrollTo(0, 0); document.querySelector('.fold .on').focus({ preventScroll: true });
+    }; });
+    var who = document.getElementById('who');
+    if (who) who.onchange = function () { if (this.value) { document.getElementById('busy').textContent = '讀取中…'; load(this.value); } };
+    [].forEach.call(document.querySelectorAll('.sw'), function (b) { b.onclick = function () { flip(b); }; });
+  }
+  function flip(b) {
+    var to = b.getAttribute('aria-pressed') !== 'true', d = data;
+    b.disabled = true; b.textContent = '儲存中';
+    post('leaveWebOpen', [session(), b.getAttribute('data-c'), to]).then(function (r) {
+      d.people.forEach(function (p) { if (p.code === r.code) p.open = r.open; });
+      if (data === d) { var y = scrollY; draw(); scrollTo(0, y); }
+    }, function (e) {
+      if (String(e.message).indexOf(TAG) >= 0) { login(clean(e)); return; }
+      if (data !== d) return;
+      var y = scrollY; draw(); scrollTo(0, y);
+      var bad = document.getElementById('bad'); if (!bad) return; bad.textContent = '沒有存成功：' + clean(e); bad.hidden = false;
+    });
+  }
+
+  // 切回這一頁：入口登出了就跟著登出；放超過 10 分鐘就重讀
+  document.addEventListener('visibilitychange', function () { if (document.hidden || gone()) return; if (data && Date.now() - seen > 600000) load(data.code || ''); });
+  window.addEventListener('pageshow', function (ev) { if (ev.persisted) gone(); });
+  var m = location.hash.match(/(?:^#|&)g=([A-Za-z0-9_.=-]{20,2000})/);
+  if (m) { history.replaceState(null, '', location.pathname); finish(m[1]); } else if (!gone()) load('');
+})();
+</script>
+</body>
+</html>
