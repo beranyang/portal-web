@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Version: 2027.01.02_19.27 -->
+<!-- Version: 2027.01.02_19.58 -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
@@ -52,7 +52,7 @@ select{width:100%;min-height:50px;font:inherit;color:var(--ink);background:var(-
 <main id="app"><p class="hello sub">讀取中…</p></main>
 <script src="leave-config.js?v=2027.01.02_19.27"></script>
 <script>
-// Version: 2027.01.02_19.27
+// Version: 2027.01.02_19.58
 // 這一頁沒有公司資料：登入後才向後端拿「自己的」天數和請假紀錄。資料只留在畫面上，不存在手機裡；存的只有登入狀態。
 (function () {
   'use strict';
@@ -117,7 +117,7 @@ select{width:100%;min-height:50px;font:inherit;color:var(--ink);background:var(-
   function load(code) {
     var me = ++turn, st = session();
     if (!st) { login(''); return; }
-    if (!data) plain('<p class="sub">正在讀取，約 3 秒…</p>');
+    if (!data) plain('<p class="sub">正在讀取…</p>');
     post('leaveWebGet', [st, code]).then(function (d) { if (me !== turn) return; data = d; seen = Date.now(); draw(); }, function (e) { if (me === turn) fail(e, function () { data = null; load(code); }); });
   }
   /** 1 天＝8 小時：0.375 → 3 小時、29.75 → 29 天 6 小時 */
