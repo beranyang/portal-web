@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Version: 2027.01.01_00.20 -->
+<!-- Version: 2027.01.02_15.21 -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
@@ -23,7 +23,7 @@ h2:first-child{margin-top:4px}
 .card{display:flex;align-items:center;gap:14px;width:100%;text-align:left;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 14px;margin:0 0 10px;text-decoration:none;min-height:68px}
 a.card:active{transform:scale(.99);background:var(--bg)}
 .card .t{font-size:17px;font-weight:600;line-height:1.35}
-.card .s{font-size:14px;color:var(--sub);line-height:1.45;margin-top:2px}
+.card .s{font-size:14px;color:var(--sub);line-height:1.45;margin-top:2px;text-wrap:pretty}
 .card .body{flex:1;min-width:0}
 .card .ic,.chk .ic{flex:none;width:42px;height:42px;border-radius:11px;background:color-mix(in srgb,var(--brand) 14%,transparent);color:var(--brand);display:flex;align-items:center;justify-content:center}
 .card .ic svg,.chk .ic svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -39,7 +39,7 @@ a.card:active{transform:scale(.99);background:var(--bg)}
 .card.due{border-color:color-mix(in srgb,var(--warn) 55%,var(--line))}
 .card.due .ic{background:var(--warn-bg);color:var(--warn)}
 .warn{background:var(--warn-bg);color:var(--warn);border-radius:12px;padding:10px 14px;font-size:15px;margin:0 0 14px}
-/* 看同事的入口 */
+/* 入口管理：誰可以登入、看同事的入口 */
 .peek{display:flex;align-items:center;gap:10px;width:100%;font:inherit;font-size:16px;font-weight:600;color:var(--brand);background:transparent;border:1px solid var(--line);border-radius:12px;padding:10px 14px;min-height:48px;margin:0 0 6px;text-align:left}
 .peek svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .peek .go{margin-left:auto;font-weight:400;font-size:20px}
@@ -122,7 +122,7 @@ h2.tt{font-size:22px;font-weight:700;color:var(--ink);margin:2px 2px 4px}
 .chk .hd{display:flex;align-items:center;gap:14px;width:100%;min-height:68px;font:inherit;color:inherit;text-align:left;background:transparent;border:0;padding:13px 14px}
 .chk .hd>span+span{flex:1;min-width:0}
 .chk .t,.chk .s,.chk .st{display:block;font-size:17px;font-weight:600;line-height:1.35}
-.chk .s{font-size:14px;font-weight:400;line-height:1.45;color:var(--sub);margin-top:2px}
+.chk .s{font-size:14px;font-weight:400;line-height:1.45;color:var(--sub);margin-top:2px;text-wrap:pretty}
 .chk .st{font-size:15px;margin-top:4px}
 .chk .hd>svg{flex:none;width:22px;height:22px;stroke:var(--sub);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .chk .hd[aria-expanded=true]>svg{transform:rotate(180deg)}
@@ -159,9 +159,9 @@ a.lnk{color:var(--brand)}
 <!-- 改 config.js 時要一起換 v= 後面的版本，不然瀏覽器會用舊的設定檔最多 10 分鐘 -->
 <script src="config.js?v=2026.12.30_18.44"></script>
 <script>
-// Version: 2027.01.01_00.20
+// Version: 2027.01.02_15.21
 const CFG = window.PORTAL_CONFIG || {};
-const VERSION = '2027.01.01_00.20';
+const VERSION = '2027.01.02_15.21';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const REAUTH = '[需要重新驗證]';
@@ -223,6 +223,7 @@ const ICONS = {
   'truck': '<circle cx="7" cy="17.5" r="2"/><circle cx="17" cy="17.5" r="2"/><path d="M5 17.5H3V6a1 1 0 0 1 1-1h9v12.5M9 17.5h6M19 17.5h2v-6h-8M13 8h5l3 3.5"/>',
   'list-check': '<path d="m3.5 5.5 1.5 1.5L7.5 4.5M3.5 11.5 5 13l2.5-2.5M3.5 17.5 5 19l2.5-2.5M11 6h9M11 12h9M11 18h9"/>',
   'book': '<path d="M12 6.5C10 5 7 4.5 3 5v13.5c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5zM12 6.5V20"/>',
+  'box': '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9M16 5.25l-8 4.5"/>',
   'link': '<path d="M10 14a3.5 3.5 0 0 0 5 0l4-4a3.5 3.5 0 0 0-5-5l-.5.5"/><path d="M14 10a3.5 3.5 0 0 0-5 0l-4 4a3.5 3.5 0 0 0 5 5l.5-.5"/>',
 };
 const icon = (n) => '<span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24">' + (ICONS[n] || ICONS.link) + '</svg></span>';
@@ -472,7 +473,7 @@ function render(d) {
   ME = { name: d.name, canView: !!d.canView }; SHOWN = sig(d);
   $('who').textContent = d.name; $('logout').style.display = 'inline-block';
   const cards = Array.isArray(d.cards) ? d.cards : [];
-  let html = d.canView ? '<button class="peek" id="peek" type="button"><svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS.users + '</svg><span>看同事的入口' + (GATE[d.gate] ? '<small>現在可以登入：' + GATE[d.gate].t + '</small>' : '') + '</span><span class="go" aria-hidden="true">›</span></button>' : '';
+  let html = d.canView ? '<button class="peek" id="peek" type="button"><svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS.users + '</svg><span>入口管理<small>誰可以登入' + (GATE[d.gate] ? '（現在：' + GATE[d.gate].t + '）' : '') + '、看同事的入口</small></span><span class="go" aria-hidden="true">›</span></button>' : '';
   if (d.failed && d.failed.length) html += '<p class="warn">有些系統暫時讀不到（' + esc(d.failed.join('、')) + '），等一下再按「重新整理」。</p>';
   html += cardsHtml(cards);
   html += '<p style="margin:18px 0 0"><button class="btn plain" id="reload" type="button">重新整理</button></p>'
@@ -531,7 +532,7 @@ function comeBack() {
 document.addEventListener('visibilitychange', () => { if (document.hidden) AWAY++; else comeBack(); });
 window.addEventListener('pageshow', (ev) => { if (ev.persisted) comeBack(); });
 
-/* ---------------- 看同事的入口：後端回 canView 才有按鈕，後端每次也會再檢查 ---------------- */
+/* ---------------- 入口管理（誰可以登入、看同事的入口）：後端回 canView 才有按鈕，後端每次也會再檢查 ---------------- */
 let LIST_Y = 0;   // 名單捲到哪裡，從同事的畫面回來時還原
 if (history.state) { try { history.replaceState(null, ''); } catch (e) { /* 無妨 */ } }
 try { history.scrollRestoration = 'manual'; } catch (e) { /* 無妨 */ }

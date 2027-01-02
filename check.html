@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Version: 2027.01.02_06.14 -->
+<!-- Version: 2027.01.02_15.16 -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#0f5c55">
 <link rel="preconnect" href="https://script.google.com" crossorigin>
 <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
-<title>每月檢查</title>
+<title>器材管理</title>
 <style>
 :root{color-scheme:light dark;--ink:#15211f;--sub:#5b6b68;--line:#dfe6e4;--bg:#f3f6f5;--card:#fff;--brand:#0f5c55;--brand-ink:#fff;--warn:#a04a00;--warn-bg:#fff4e5;--err:#b3261e;--err-bg:#fdecea}
 @media (prefers-color-scheme:dark){:root{--ink:#e8efed;--sub:#9fb0ac;--line:#2b3a37;--bg:#111817;--card:#1a2422;--brand:#3fb7a8;--brand-ink:#06201d;--warn:#ffc078;--warn-bg:#3a2a12;--err:#ff8a80;--err-bg:#3b1d1a}}
@@ -57,14 +57,14 @@ footer{color:var(--sub);font-size:13px;text-align:center;margin-top:20px}
 </style>
 </head>
 <body>
-<header><button id="back" type="button" hidden>‹ 返回</button><h1 id="ttl">每月檢查</h1><button id="out" type="button" hidden>登出</button></header>
+<header><button id="back" type="button" hidden>‹ 返回</button><h1 id="ttl">器材管理</h1><button id="out" type="button" hidden>登出</button></header>
 <main id="app"><p class="sub">讀取中…</p></main>
 <div class="foot" id="foot" hidden><div id="fin"></div></div>
-<script src="check-config.js?v=2027.01.02_06.14"></script>
+<script src="check-config.js?v=2027.01.02_15.16"></script>
 <script>
-// Version: 2027.01.02_06.14
+// Version: 2027.01.02_15.16
 // 品項、數量、廠別名稱、姓名都在登入後才由後端給，這個檔不寫。
-const CFG = window.CHECK_CONFIG || {}, VER = '2027.01.02_06.14', $ = (i) => document.getElementById(i);
+const CFG = window.CHECK_CONFIG || {}, VER = '2027.01.02_15.16', $ = (i) => document.getElementById(i);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const NONCE = 'checkNonce_v1', DONE = 'checkDone_v1', DRAFT = 'checkDraft_v1';
 const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }, del(k) { try { localStorage.removeItem(k); } catch (e) { /* 無妨 */ } } };
@@ -129,7 +129,7 @@ function setPack(k, d) { const s = snap(), c = s && s.h.packs && s.h.packs[d.id 
 /* ---------- 登入 ---------- */
 function login(msg) {
   dropSnap();
-  ME = null; HOME = null; JOB++; BUSY = false; head('每月檢查', false); $('out').hidden = true; foot('');
+  ME = null; HOME = null; JOB++; BUSY = false; head('器材管理', false); $('out').hidden = true; foot('');
   if (/\bLine\//i.test(navigator.userAgent)) { $('app').innerHTML = '<div class="box"><p>LINE 裡面不能用 Google 登入。</p><a class="btn" style="text-align:center;text-decoration:none" href="' + esc(location.pathname + '?openExternalBrowser=1') + '">改用手機瀏覽器開啟</a></div>'; return; }
   $('app').innerHTML = '<div class="box">' + (msg ? '<p class="err">' + esc(msg) + '</p>' : '') + (DEV ? '<p>請用公司登記的 Google 帳號登入。</p><button class="btn" id="g" type="button">用 Google 登入</button>' : '<p class="err">這個瀏覽器不能保存登入（可能是無痕模式），請改用一般瀏覽器。</p>') + '</div>';
   if (DEV) $('g').onclick = () => { const n = rnd(18); ls.set(NONCE, JSON.stringify({ n: n, t: Date.now() })); const u = CFG.login + '?a=' + CFG.app + '&n=' + n; LT = window.open(u, 'checkLogin'); if (!LT) location.href = u; };
@@ -142,7 +142,7 @@ function ticket(t) {
 }
 addEventListener('message', (e) => { const t = e.data && (e.data.loginTicket || e.data.ptwTicket); if (ME || typeof t !== 'string' || !/^[A-Za-z0-9_.=-]{20,2000}$/.test(t)) return; if (LT) try { LT.close(); } catch (x) { /* 關不掉就算了 */ } ticket(t); });
 addEventListener('storage', (e) => { if (e.key === DONE && !ME) start(); });
-$('out').onclick = () => ask('登出這台裝置？', draft() ? '填到一半還沒送出的檢查會一起清掉。' : '', '登出', () => { ls.del(DRAFT); ls.del(PEND); post('chkLogout', [DEV]).finally(() => login('已登出。')); });
+$('out').onclick = () => ask('登出這台裝置？', draft() ? '填到一半還沒送出的檢查會一起清掉。' : '', '登出', () => { ls.del(DRAFT); ls.del(PEND); ls.del(DONE); post('chkLogout', [DEV]).finally(() => login('已登出。')); });
 
 /* ---------- 畫面框架 ---------- */
 function head(t, back) { $('ttl').textContent = t; $('back').hidden = !back; }
@@ -174,7 +174,7 @@ const dash = (d) => String(d || '').replace(/\//g, '-'), slash = (d) => String(d
 /* ---------- 首頁 ---------- */
 function start() { history.replaceState({ v: 'home' }, ''); show({ v: 'home' }); }
 function vHome() {
-  head('每月檢查', false);
+  head('器材管理', false);
   const draw = (h) => {
     ME = h; HOME = h; $('out').hidden = false; $('app').dataset.h = JSON.stringify(h.forms);
     const dr = draft();
