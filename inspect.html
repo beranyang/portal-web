@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Version: 2027.01.02_18.32 -->
+<!-- Version: 2027.01.02_20.40 -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
@@ -20,7 +20,7 @@ small{display:block;margin-top:22px;font-size:14px;color:#a8a8a8}
 <main id="m"><h1>設備檢查</h1><p>讀取中…</p></main>
 <script src="inspect-config.js?v=2027.01.02_18.32"></script>
 <script>
-// Version: 2027.01.02_18.32
+// Version: 2027.01.02_20.40
 // 這一頁只有登入，沒有公司資料。登入後向後端拿檢查表的三頁，直接在這一頁顯示；拿過的存在這台裝置，下次先顯示再到背景看有沒有新版。
 // 檢查表原本是 Apps Script 的網頁，用 google.script 和後端講話；這裡準備一個相同用法的 google.script，改用 fetch 送，所以檢查表的程式不用改。
 // 檢查表會把整個文件換掉（document.write），所以全部包在函式裡，不留全域變數。
@@ -136,9 +136,13 @@ small{display:block;margin-top:22px;font-size:14px;color:#a8a8a8}
   }
 
   // ---- 顯示檢查表 ----
+  /** 首頁標題上面加「‹ 入口」（從員工入口登入過的裝置才有）。其他頁原本就有「🏠 主頁」，先回首頁再回入口，填到一半不會直接跳走。 */
+  function withPortal(html) {
+    return get(SSO) ? html.replace('<div id="portal-page" class="card">', function (m) { return m + '<a id="web-portal" href="./" style="display:inline-block;margin:0 0 10px;padding:8px 14px;border:1px solid #5a5a5a;border-radius:8px;color:#eee;font-size:16px;line-height:24px;text-decoration:none">‹ 入口</a>'; }) : html;
+  }
   function show(pages) {
     PAGES = pages;
-    var p = new URLSearchParams(location.search).get('page'), html = p === 'weekly' ? pages.weekly : p === 'annual' ? pages.annual : pages.index;
+    var p = new URLSearchParams(location.search).get('page'), html = p === 'weekly' ? pages.weekly : p === 'annual' ? pages.annual : withPortal(pages.index);
     document.open();
     window.google = makeGoogle(); window.__APP_URL__ = HOME;
     ['pointerdown', 'keydown'].forEach(function (n) { window.addEventListener(n, function () { touched = true; }, true); });
