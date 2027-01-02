@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Version: 2027.01.02_17.17 -->
+<!-- Version: 2027.01.02_20.20 -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
@@ -181,9 +181,9 @@ a.lnk{color:var(--brand)}
 <!-- 改 config.js 時要一起換 v= 後面的版本，不然瀏覽器會用舊的設定檔最多 10 分鐘 -->
 <script src="config.js?v=2026.12.30_18.44"></script>
 <script>
-// Version: 2027.01.02_17.17
+// Version: 2027.01.02_20.20
 const CFG = window.PORTAL_CONFIG || {};
-const VERSION = '2027.01.02_17.17';
+const VERSION = '2027.01.02_20.20';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const REAUTH = '[需要重新驗證]';
@@ -366,6 +366,8 @@ const sso = {
     return t > 0 && done >= t && Date.now() - t < (ME && ME.canView ? 6 : 25) * 86400000;
   },
 };
+/** 和入口同網域的系統在同一頁開：上面有「‹ 入口」，按上一頁也回得來。其他的（Google 表單、雲端硬碟）開新分頁。 */
+const here = (u) => u.indexOf(location.origin + '/') === 0;
 /** 記下這張卡片可以代辦登入。只收同網域的網址和格式正確的代碼。 */
 function ssoAdd(c, url) {
   const s = c.sso;
@@ -389,15 +391,15 @@ $('app').addEventListener('click', (ev) => {
 function ticketInfo(ticket) {
   try { const o = JSON.parse(atob(ticket.split('.')[0].replace(/-/g, '+').replace(/_/g, '/'))); return { a: String(o.a), n: String(o.n) }; } catch (e) { return null; }
 }
-/** 登入頁交回替其他系統辦的票券：帶著票券讓那個分頁進系統。對不上這一頁開始的登入就不理。 */
+/** 登入頁交回替其他系統辦的票券：帶著票券進那個系統。對不上這一頁開始的登入就不理。 */
 function ssoTicket(ticket, o) {
   const p = Object.prototype.hasOwnProperty.call(SSO_WAIT, o.a) ? SSO_WAIT[o.a] : null, s = p && SSO_INFO[o.a];
   if (!p || p.n !== o.n) return;
   delete SSO_WAIT[o.a];
   try { localStorage.setItem(GO_KEY, JSON.stringify({ t: Date.now(), a: s.a, g: ticket, n: p.n, nk: s.nk, url: s.url, title: s.title })); } catch (e) { return; }
-  try { p.w.location.replace(GO_URL); } catch (e) { /* 下面會補 */ }
-  // 登入頁自己關掉了：改在這一頁進去（按上一頁就回入口）
-  setTimeout(() => { try { if (p.w.closed && localStorage.getItem(GO_KEY)) location.href = GO_URL; } catch (e) { /* 再點一次卡片就好 */ } }, 1200);
+  // 登入用的分頁關掉，由這一頁進系統（按上一頁就回入口）
+  try { p.w.close(); } catch (e) { /* 關不掉就留著 */ }
+  location.href = GO_URL;
 }
 /** 入口登出時，把代辦登入過的系統一起登出（在那邊只刪這台裝置的登入）。回傳有登出的系統名稱。 */
 function ssoLogout() {
@@ -554,7 +556,7 @@ function listHtml(cards, noHead) {
     const u = safeUrl(c.url);
     const inner = icon(c.icon) + '<span class="body"><span class="t">' + esc(c.title) + '</span>' + (c.sub ? '<span class="s' + (c.warn ? ' no' : '') + '">' + esc(c.sub) + '</span>' : '') + '</span>';
     if (c.view === 'truck') html += '<button class="card' + (c.warn ? ' due' : '') + '" type="button" data-view="truck">' + inner + '<span class="go" aria-hidden="true">›</span></button>';
-    else html += u ? '<a class="card" href="' + esc(u) + '"' + (ssoAdd(c, u) ? ' data-sso="' + esc(c.sso.a) + '"' : '') + ' target="_blank" rel="noopener">' + inner + '<span class="go" aria-hidden="true">›</span></a>'
+    else html += u ? '<a class="card" href="' + esc(u) + '"' + (ssoAdd(c, u) ? ' data-sso="' + esc(c.sso.a) + '"' : '') + (here(u) ? '>' : ' target="_blank" rel="noopener">') + inner + '<span class="go" aria-hidden="true">›</span></a>'
               : '<div class="card note">' + inner + '</div>';
   });
   return html;

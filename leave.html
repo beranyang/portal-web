@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Version: 2027.01.02_19.58 -->
+<!-- Version: 2027.01.02_20.20 -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
@@ -13,15 +13,15 @@
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
-main{max-width:600px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) 14px calc(32px + env(safe-area-inset-bottom))}
-.back{display:inline-block;color:var(--brand);text-decoration:none;min-height:44px;padding:9px 12px 9px 2px}
-.top{display:flex;align-items:center;gap:10px;margin:0 2px 12px}
-.top>div{flex:1;min-width:0}
+main{max-width:600px;margin:0 auto;padding:12px 14px calc(32px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:3;background:var(--brand);color:var(--on);padding:calc(8px + env(safe-area-inset-top)) 12px 8px;display:flex;align-items:center;gap:8px;min-height:56px}
+header h1{font-size:18px;font-weight:600;flex:1;min-width:0}
+header a,header button{font:inherit;font-size:16px;line-height:26px;color:inherit;background:transparent;text-decoration:none;border:1px solid currentColor;border-radius:8px;padding:6px 12px;min-height:40px}
+header [hidden]{display:none}
 h1{font-size:23px;margin:0;line-height:1.3}
 h2{font-size:18px;margin:0 0 10px}
 p{margin:0 0 14px}
 .sub{color:var(--sub);font-size:15px}
-.out{font:inherit;font-size:16px;color:var(--brand);background:none;border:0;min-height:44px;padding:6px 4px}
 .box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 12px}
 .big{font-size:19px;margin:0}.big b{font-size:46px;line-height:1.1;color:var(--brand);font-weight:700;margin-right:5px}.big b+span{margin-right:12px}
 .foot{margin:12px 0 0}
@@ -35,7 +35,7 @@ h2+.row{border-top:0;padding-top:0}.row:last-child{padding-bottom:0}
 .g{display:block;width:100%;min-height:54px;border:0;border-radius:10px;background:#1a73e8;color:#fff;font:inherit;font-weight:600;padding:13px;text-align:center;text-decoration:none}
 .line{display:block;width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--brand);font:inherit;font-weight:600;padding:10px;margin:0 0 12px}
 .w{background:var(--warn-bg);color:var(--warn);border-radius:12px;padding:10px 12px;font-size:16px}
-.fold{position:sticky;top:0;z-index:1;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:7px;background:var(--bg);margin:0 -14px 2px;padding:10px 14px 10px}
+.fold{position:sticky;top:calc(56px + env(safe-area-inset-top));z-index:1;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:7px;background:var(--bg);margin:0 -14px 2px;padding:10px 14px 10px}
 .fold button{position:relative;font:inherit;font-size:15px;line-height:1.35;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:12px;min-height:76px;padding:9px 0 7px;white-space:nowrap}
 .fold svg{display:block;width:26px;height:26px;margin:0 auto 4px;color:var(--brand);stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .fold .on{background:var(--brand);border-color:var(--brand);color:var(--on);font-weight:600}.fold .on svg{color:inherit}
@@ -49,10 +49,11 @@ select{width:100%;min-height:50px;font:inherit;color:var(--ink);background:var(-
 </style>
 </head>
 <body>
+<header><a class="back" id="back" href="./" hidden>‹ 入口</a><h1 id="ttl">請假查詢</h1><button id="out" type="button" hidden>登出</button></header>
 <main id="app"><p class="hello sub">讀取中…</p></main>
 <script src="leave-config.js?v=2027.01.02_19.27"></script>
 <script>
-// Version: 2027.01.02_19.58
+// Version: 2027.01.02_20.20
 // 這一頁沒有公司資料：登入後才向後端拿「自己的」天數和請假紀錄。資料只留在畫面上，不存在手機裡；存的只有登入狀態。
 (function () {
   'use strict';
@@ -77,9 +78,9 @@ select{width:100%;min-height:50px;font:inherit;color:var(--ink);background:var(-
       .then(function (o) { clearTimeout(timer); if (!o || !o.ok) throw new Error((o && o.error) || '系統沒有回應，請再試一次。'); return o.data; }, function (e) { clearTimeout(timer); throw e; });
   }
 
-  // 有從入口登入過的裝置才顯示，其他人點了也進不去
-  function back() { return sso() ? '<a class="back" href="./">‹ 入口</a>' : ''; }
-  function plain(html) { app.innerHTML = back() + '<div class="hello"><h1>請假查詢</h1><p></p>' + html + '</div>'; }
+  /** 最上面那一條。「‹ 入口」只給從入口登入過的裝置，其他人點了也進不去。 */
+  function head(t, inside) { document.getElementById('ttl').textContent = t; document.getElementById('back').hidden = !sso(); document.getElementById('out').hidden = !inside; }
+  function plain(html) { head('請假查詢', false); app.innerHTML = '<div class="hello">' + html + '</div>'; }
 
   // ---- 登入 ----
   function login(note) {
@@ -182,8 +183,8 @@ select{width:100%;min-height:50px;font:inherit;color:var(--ink);background:var(-
       + d.people.map(function (p) { return '<div class="row"><div>' + esc(p.name) + (p.mail ? '' : '<small>人員名錄沒有 Email</small>') + '</div><button class="sw" type="button" data-c="' + esc(p.code) + '" aria-pressed="' + p.open + '"' + (p.mail || p.open ? '' : ' disabled') + ' aria-label="' + esc(p.name) + '">' + (p.open ? '已開放' : '沒開放') + '</button></div>'; }).join(''));
   }
   function draw() {
-    var d = data, v = d.view, h = back() + '<div class="top"><div><h1>' + (d.admin ? '請假查詢' : '我的假') + '</h1><div class="sub">' + esc(d.admin ? '管理者' : v.name) + '</div></div><button class="out" id="out" type="button">登出</button></div>';
-    h += fold(d);
+    var d = data, v = d.view, h = fold(d);
+    head(d.admin ? '請假查詢' : '我的假　' + v.name, true);
     if (d.admin && cur === 'set') h += setPage(d);
     else {
       if (d.admin) h += '<section class="box"><label for="who">看誰的假</label><select id="who"><option value="">請選擇</option>' + d.people.map(function (p) { return '<option value="' + esc(p.code) + '"' + (p.code === d.code ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select><div id="busy" class="sub" role="status"></div></section>';
