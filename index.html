@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<!-- Version: 2027.01.02_20.20 -->
+<!-- Version: 2027.01.02_23.30 -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://script.google.com/macros/s/AKfycbwxKKY7I93h5ecjhr32UMBA7qSLumwz56G-WH4GkS8T9twVdgoyljJlwdaYQ1uujlHC/exec https://script.google.com/macros/s/AKfycbym-GhMkrF3Nd0epktPY8dqhx0tEfW_rpExagUChGK6gNrOqoTJ-0w3eQpEp6XHXbo/exec https://script.google.com/macros/s/AKfycbyeNNSMhURBKMoEwtMVdMsW_IfJWDYMXQeTfTcuz-_qznZOSCUs1WlP_trwGYtjPoALuQ/exec https://script.google.com/macros/s/AKfycbyU79xaCrfWEBepmWG_7Dnw-AybH2HWx-ZyqnEFaaWMtecMrpcrCv3l9mgUvAzaRooVVw/exec https://script.google.com/macros/s/AKfycbw8_ctFoH0HRuecaxmbXa2SVyFCo0NJ6Xc6pfjyUOjztn4QuFoU0isDvztb_KDNDAIKpw/exec https://script.googleusercontent.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0f5c55">
@@ -181,9 +182,9 @@ a.lnk{color:var(--brand)}
 <!-- 改 config.js 時要一起換 v= 後面的版本，不然瀏覽器會用舊的設定檔最多 10 分鐘 -->
 <script src="config.js?v=2026.12.30_18.44"></script>
 <script>
-// Version: 2027.01.02_20.20
+// Version: 2027.01.02_23.30
 const CFG = window.PORTAL_CONFIG || {};
-const VERSION = '2027.01.02_20.20';
+const VERSION = '2027.01.02_23.30';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const REAUTH = '[需要重新驗證]';

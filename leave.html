@@ -1,11 +1,12 @@
 <!DOCTYPE html>
-<!-- Version: 2027.01.02_20.20 -->
+<!-- Version: 2027.01.02_23.30 -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <link rel="preconnect" href="https://script.google.com" crossorigin>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://script.google.com/macros/s/AKfycbyU79xaCrfWEBepmWG_7Dnw-AybH2HWx-ZyqnEFaaWMtecMrpcrCv3l9mgUvAzaRooVVw/exec https://script.googleusercontent.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>請假查詢</title>
 <style>
 :root{color-scheme:light dark;--ink:#15211f;--sub:#5b6b68;--line:#dfe6e4;--bg:#f3f6f5;--card:#fff;--brand:#0f5c55;--ok-bg:#e6f2ef;--on:#fff;--dot:#b3261e;--warn:#a04a00;--warn-bg:#fff4e5;--err:#b3261e;--err-bg:#fdecea}
@@ -53,11 +54,11 @@ select{width:100%;min-height:50px;font:inherit;color:var(--ink);background:var(-
 <main id="app"><p class="hello sub">讀取中…</p></main>
 <script src="leave-config.js?v=2027.01.02_19.27"></script>
 <script>
-// Version: 2027.01.02_20.20
+// Version: 2027.01.02_23.30
 // 這一頁沒有公司資料：登入後才向後端拿「自己的」天數和請假紀錄。資料只留在畫面上，不存在手機裡；存的只有登入狀態。
 (function () {
   'use strict';
-  var CFG = window.LEAVE_CONFIG || {}, VERSION = '2027.01.02_19.27';
+  var CFG = window.LEAVE_CONFIG || {}, VERSION = '2027.01.02_23.30';
   var SES = 'leaveSession_v1', NONCE = 'leaveNonce_v1', DONE = 'leaveDone_v1', VIA = 'leaveVia_v1', SSO = 'portalSso_v1';
   var HOME = location.origin + location.pathname, TAG = '[需要登入]', STALE = '[要重新整理]';
   var app = document.getElementById('app'), data = null, turn = 0, seen = 0;

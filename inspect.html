@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<!-- Version: 2027.01.02_20.40 -->
+<!-- Version: 2027.01.02_23.30 -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://script.google.com/macros/s/AKfycbw8_ctFoH0HRuecaxmbXa2SVyFCo0NJ6Xc6pfjyUOjztn4QuFoU0isDvztb_KDNDAIKpw/exec https://script.googleusercontent.com; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>設備檢查</title>
@@ -20,13 +21,13 @@ small{display:block;margin-top:22px;font-size:14px;color:#a8a8a8}
 <main id="m"><h1>設備檢查</h1><p>讀取中…</p></main>
 <script src="inspect-config.js?v=2027.01.02_18.32"></script>
 <script>
-// Version: 2027.01.02_20.40
+// Version: 2027.01.02_23.30
 // 這一頁只有登入，沒有公司資料。登入後向後端拿檢查表的三頁，直接在這一頁顯示；拿過的存在這台裝置，下次先顯示再到背景看有沒有新版。
 // 檢查表原本是 Apps Script 的網頁，用 google.script 和後端講話；這裡準備一個相同用法的 google.script，改用 fetch 送，所以檢查表的程式不用改。
 // 檢查表會把整個文件換掉（document.write），所以全部包在函式裡，不留全域變數。
 (function () {
   'use strict';
-  var CFG = window.INSPECT_CONFIG || {}, VERSION = '2027.01.02_18.32';
+  var CFG = window.INSPECT_CONFIG || {}, VERSION = '2027.01.02_23.30';
   var SES = 'au.session.v1', NONCE = 'inspectNonce_v1', DONE = 'inspectDone_v1', VIA = 'inspectVia_v1', SSO = 'portalSso_v1', STORE = 'inspect-pages', SLOT = new URL('inspect-pages.json', location.href).href;
   var HOME = location.origin + location.pathname, TAG = '[需要登入]', STALE = '[要重新整理]';
   var inLine = /\bLine\//i.test(navigator.userAgent);
