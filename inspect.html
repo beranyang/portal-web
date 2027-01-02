@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<!-- Version: 2027.01.02_18.32 -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>設備檢查</title>
+<style>
+body{margin:0;background:#121212;color:#eee;font:17px/1.6 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;text-align:center}
+main{max-width:420px;margin:0 auto;padding:calc(64px + env(safe-area-inset-top)) 16px 32px}
+h1{font-size:21px;margin:0 0 10px}
+p{margin:0 0 18px;color:#c4c4c4}
+.b{display:block;width:100%;box-sizing:border-box;min-height:54px;border:0;border-radius:10px;background:#1a73e8;color:#fff;font:inherit;font-weight:600;padding:13px;text-decoration:none}
+.w{color:#ffb74d}
+small{display:block;margin-top:22px;font-size:14px;color:#a8a8a8}
+</style>
+</head>
+<body>
+<main id="m"><h1>設備檢查</h1><p>讀取中…</p></main>
+<script src="inspect-config.js?v=2027.01.02_18.32"></script>
+<script>
+// Version: 2027.01.02_18.32
+// 這一頁只有登入，沒有公司資料。登入後向後端拿檢查表的三頁，直接在這一頁顯示；拿過的存在這台裝置，下次先顯示再到背景看有沒有新版。
+// 檢查表原本是 Apps Script 的網頁，用 google.script 和後端講話；這裡準備一個相同用法的 google.script，改用 fetch 送，所以檢查表的程式不用改。
+// 檢查表會把整個文件換掉（document.write），所以全部包在函式裡，不留全域變數。
+(function () {
+  'use strict';
+  var CFG = window.INSPECT_CONFIG || {}, VERSION = '2027.01.02_18.32';
+  var SES = 'au.session.v1', NONCE = 'inspectNonce_v1', DONE = 'inspectDone_v1', VIA = 'inspectVia_v1', SSO = 'portalSso_v1', STORE = 'inspect-pages', SLOT = new URL('inspect-pages.json', location.href).href;
+  var HOME = location.origin + location.pathname, TAG = '[需要登入]', STALE = '[要重新整理]';
+  var inLine = /\bLine\//i.test(navigator.userAgent);
+  function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  function del(k) { try { localStorage.removeItem(k); } catch (e) { /* 無妨 */ } }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function json(s) { try { return JSON.parse(s || 'null'); } catch (e) { return null; } }
+  function session() { var o = json(get(SES)); return o && o.st && o.exp > Date.now() ? o : null; }
+
+  // ---- 後端 ----
+  var READ = /^(get|inspectWeb)/;   // 只讀的；其他的等久一點（要存簽名、產生 PDF）
+  function post(fn, args) {
+    var stop = new AbortController(), read = READ.test(fn), timer = setTimeout(function () { stop.abort(); }, read ? 90000 : 330000);
+    var lost = function () {
+      var why = stop.signal.aborted ? '等太久沒有回應' : '連不上，請檢查網路';
+      throw new Error(why + (read ? '，請再試一次。' : '。可能已經存進去了，請先重新整理看有沒有這筆，再決定要不要重送。'));
+    };
+    return fetch(CFG.api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args, v: VERSION }), redirect: 'follow', signal: stop.signal })
+      .then(function (r) { return r.ok ? r.json() : lost(); }, lost)
+      .catch(function (e) { if (/[\u4e00-\u9fff]/.test(e && e.message)) throw e; lost(); })   // 回來的不是 JSON（Google 的錯誤頁、傳到一半斷掉）
+      .then(function (o) { clearTimeout(timer); if (!o || !o.ok) throw new Error((o && o.error) || '後端沒有回應'); return o.data; }, function (e) { clearTimeout(timer); throw e; });
+  }
+
+  // ---- 檢查表的三頁：存在 Cache Storage，不佔離線暫存（localStorage）的空間 ----
+  function pagesGet() { return window.caches ? caches.open(STORE).then(function (c) { return c.match(SLOT); }).then(function (r) { return r ? r.json() : null; }).then(function (o) { return o && o.v && o.pages && o.pages.index ? o : null; }).catch(function () { return null; }) : Promise.resolve(null); }
+  function pagesSet(o) { return window.caches ? caches.open(STORE).then(function (c) { return c.put(SLOT, new Response(JSON.stringify(o))); }).catch(function () { /* 存不了就每次重拿 */ }) : Promise.resolve(); }
+  function pagesDel() { if (window.caches) caches.delete(STORE).catch(function () { /* 無妨 */ }); }
+
+  // ---- 登入 ----
+  function draw(html) { document.getElementById('m').innerHTML = '<h1>設備檢查</h1>' + html; }
+  function loginUrl() {
+    var b = new Uint8Array(18); crypto.getRandomValues(b);
+    var n = btoa(String.fromCharCode.apply(null, b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    if (!set(NONCE, JSON.stringify({ n: n, t: Date.now() }))) return '';
+    return CFG.login + '?a=' + CFG.app + '&n=' + n;
+  }
+  function login(note) {
+    del(SES); del(VIA); pagesDel();
+    if (inLine) { draw('<p>LINE 裡面不能用 Google 登入。</p><a class="b" href="' + esc(HOME + '?openExternalBrowser=1') + '">改用手機瀏覽器開啟</a>'); return; }
+    draw('<p>請先登入，才能填寫或查看檢查紀錄。</p>' + (note ? '<p class="w">' + esc(note) + '</p>' : '') + '<button class="b" id="g" type="button">用 Google 登入</button><small>請用公司登記的 Google 帳號。</small>');
+    document.getElementById('g').onclick = function () {
+      var u = loginUrl();
+      if (!u) { draw('<p class="w">這個瀏覽器不能保存登入（可能是無痕模式），請改用一般瀏覽器開啟。</p>'); return; }
+      location.href = u;   // 同一頁來回，不另開分頁
+    };
+  }
+  function finish(ticket) {
+    draw('<p>正在確認 Google 帳號…</p>');
+    var o = json(get(NONCE)) || {}; del(NONCE);
+    post('inspectWebLogin', [ticket, Date.now() - (o.t || 0) < 600000 ? o.n || '' : '']).then(function (r) {
+      if (!r || !r.ok || !r.st) { login((r && r.error) || '登入沒有成功，請再按一次。'); return; }
+      if (!set(SES, JSON.stringify({ st: r.st, name: r.name, role: r.role, exp: r.exp }))) { login('這個瀏覽器不能保存登入，請改用一般瀏覽器開啟。'); return; }
+      // 從員工入口代辦登入的：入口登出或換人時，這裡也要重新登入
+      if ((json(get(SSO)) || {})[CFG.app]) set(VIA, '1'); else del(VIA);
+      set(DONE, String(Date.now()));
+      enter();
+    }, function (e) { login(String(e.message || e)); });
+  }
+
+  // ---- 給檢查表用的 google.script ----
+  var PAGES = null, touched = false;
+  function query() {
+    var one = {}, all = {};
+    new URLSearchParams(location.search).forEach(function (v, k) { if (!(k in one)) one[k] = v; (all[k] = all[k] || []).push(v); });
+    return { hash: location.hash.slice(1), parameter: one, parameters: all };
+  }
+  function here(params, hash) {
+    var q = new URLSearchParams();
+    Object.keys(params || {}).forEach(function (k) { [].concat(params[k]).forEach(function (v) { q.append(k, v); }); });
+    return location.pathname + (q.toString() ? '?' + q : '') + (hash ? '#' + hash : '');
+  }
+  // 不用問後端就能回答的
+  var LOCAL = {
+    getSubPagesHtml: function () { return PAGES && PAGES.weekly && PAGES.annual ? { weekly: PAGES.weekly, annual: PAGES.annual } : undefined; },
+    getWeeklyPageUrl: function () { return HOME + '?page=weekly'; },
+    getAnnualPageUrl: function () { return HOME + '?page=annual'; },
+    // 檢查表發現要重新登入時會來要登入網址
+    inspectAuthStart: function () { del(VIA); pagesDel(); return { enabled: true, url: loginUrl() }; },
+  };
+  function runner(ok, no, uo) {
+    return new Proxy({}, { get: function (_, p) {
+      if (p === 'withSuccessHandler') return function (f) { return runner(f, no, uo); };
+      if (p === 'withFailureHandler') return function (f) { return runner(ok, f, uo); };
+      if (p === 'withUserObject') return function (o) { return runner(ok, no, o); };
+      if (typeof p !== 'string') return undefined;
+      return function () {
+        var x = LOCAL[p] && LOCAL[p](), args = [].slice.call(arguments);
+        (x === undefined ? post(p, args) : Promise.resolve(x)).then(function (d) { if (ok) setTimeout(function () { ok(d, uo); }, 0); }, function (e) {
+          if (String(e.message).indexOf(STALE) >= 0) { e = new Error(e.message.replace(STALE, '').trim()); fresh(true); }
+          if (no) setTimeout(function () { no(e, uo); }, 0); else if (window.console) console.error(e);
+        });
+      };
+    } });
+  }
+  function makeGoogle() {
+    var script = {
+      url: { getLocation: function (f) { setTimeout(function () { f(query()); }, 0); } },
+      history: {
+        push: function (s, params, hash) { history.pushState(s, '', here(params, hash)); },
+        replace: function (s, params, hash) { history.replaceState(s, '', here(params, hash)); },
+        setChangeHandler: function (f) { window.addEventListener('popstate', function (ev) { f({ state: ev.state, location: query() }); }); },
+      },
+    };
+    Object.defineProperty(script, 'run', { configurable: true, get: function () { return runner(); } });
+    return { script: script };
+  }
+
+  // ---- 顯示檢查表 ----
+  function show(pages) {
+    PAGES = pages;
+    var p = new URLSearchParams(location.search).get('page'), html = p === 'weekly' ? pages.weekly : p === 'annual' ? pages.annual : pages.index;
+    document.open();
+    window.google = makeGoogle(); window.__APP_URL__ = HOME;
+    ['pointerdown', 'keydown'].forEach(function (n) { window.addEventListener(n, function () { touched = true; }, true); });
+    window.addEventListener('pageshow', function (ev) { if (ev.persisted) gone(); });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) gone(); });
+    document.write(html); document.close();
+  }
+  /** 從入口進來的，入口已經登出或換人：回到登入畫面。 */
+  function gone() { if (get(VIA) && !(json(get(SSO)) || {})[CFG.app]) { del(SES); del(VIA); pagesDel(); location.reload(); return true; } return false; }
+  /** 有新版：還沒開始操作就直接換；已經在填的，只提醒。 */
+  function fresh(force) {
+    // 一分鐘內只自動換一次：萬一新版存不進去，不會一直重新載入
+    var at = 0; try { at = Number(sessionStorage.getItem('inspectSwap_v1')) || 0; } catch (e) { at = Date.now(); }
+    if (!touched && !force && Date.now() - at > 60000) { try { sessionStorage.setItem('inspectSwap_v1', String(Date.now())); location.reload(); return; } catch (e) { /* 改用提醒 */ } }
+    if (document.getElementById('web-new')) return;
+    var b = document.createElement('button');
+    b.id = 'web-new'; b.type = 'button'; b.textContent = '系統更新了。填到一半的先送出，再按這裡換成新版';
+    b.style.cssText = 'position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:2147483100;min-height:52px;border:0;border-radius:10px;background:#ffb74d;color:#2b1a00;font-size:16px;font-weight:600;padding:10px';
+    b.onclick = function () { location.reload(); };
+    document.body.appendChild(b);
+  }
+  function enter() {
+    var me = session(); if (!me) { login(''); return; }
+    pagesGet().then(function (old) {
+      if (old) show(old.pages); else draw('<p>正在準備檢查表，第一次約 3 秒…</p>');
+      return post('inspectWebPage', ['au1:' + me.st, old ? old.v : '']).then(function (r) {
+        if (!r.pages) return;
+        return pagesSet(r).then(function () { if (old) fresh(false); else show(r.pages); });
+      }).catch(function (e) {
+        var m = String(e.message || e);
+        if (old) { if (m.indexOf(STALE) >= 0) fresh(false); return; }   // 已經有畫面：連不上、要登入，都由檢查表自己處理
+        if (m.indexOf(TAG) >= 0) { login(m.replace(TAG, '').trim()); return; }
+        draw('<p class="w">' + esc(m.replace(STALE, '').trim()) + '</p><button class="b" id="r" type="button">再試一次</button>');
+        document.getElementById('r').onclick = function () { location.reload(); };
+      });
+    });
+  }
+
+  var m = location.hash.match(/(?:^#|&)g=([A-Za-z0-9_.=-]{20,2000})/);
+  if (m) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* 無妨 */ } finish(m[1]); }
+  else if (!gone()) enter();
+})();
+</script>
+</body>
+</html>
