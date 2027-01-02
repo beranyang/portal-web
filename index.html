@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Version: 2027.01.02_15.21 -->
+<!-- Version: 2027.01.02_17.17 -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
@@ -149,6 +149,27 @@ h2.tt{font-size:22px;font-weight:700;color:var(--ink);margin:2px 2px 4px}
 .ask .btn.plain{color:inherit;border-color:currentColor}
 .who .msg{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:15px}
 .peek small{display:block;font-size:14px;font-weight:400;color:var(--sub)}
+/* 資料夾：固定一排最多 4 格，往下捲時留在標題下面（--hh 是標題的高度） */
+.fold{position:sticky;top:var(--hh,56px);z-index:1;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:7px;background:var(--bg);margin:0 -16px;padding:12px 16px 8px}
+.fold button{position:relative;font:inherit;font-size:15px;line-height:1.35;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:12px;min-height:80px;padding:9px 0 7px;white-space:nowrap}
+.fold svg{display:block;width:26px;height:26px;margin:0 auto 4px;color:var(--brand)}
+.fold svg,.sheet .ic svg{stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.fold .on{background:var(--brand);border-color:var(--brand);color:var(--brand-ink);font-weight:600}
+.fold .on svg{color:inherit}
+
+.fold small{font-size:12px;margin-left:1px}
+.cnt{min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#ffb74d;color:#3a2000;font-size:14px;font-weight:600;line-height:22px;text-align:center}
+.fold .cnt{position:absolute;top:-7px;right:-4px}
+.sheet{width:100%;max-width:560px;max-height:80vh;margin:auto auto 0;padding:6px 16px calc(14px + env(safe-area-inset-bottom));border:0;border-radius:18px 18px 0 0;background:var(--card);color:var(--ink);overscroll-behavior:contain}
+.sheet::backdrop{background:rgba(0,0,0,.45)}
+.sheet .top{display:flex;align-items:center;min-height:52px;font-size:17px;font-weight:600}
+.sheet .top span{flex:1}
+.sheet .top button{font:inherit;color:var(--brand);background:none;border:0;min-width:56px;min-height:44px}
+.sheet .op{display:flex;align-items:center;gap:14px;width:100%;min-height:62px;font:inherit;color:inherit;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:8px 4px}
+.sheet .op>b{flex:1;font-weight:600}
+.sheet .op small{font-size:15px;color:var(--sub)}
+.sheet .ic{flex:none;width:42px;height:42px;border-radius:11px;background:color-mix(in srgb,var(--brand) 14%,transparent);color:var(--brand);display:flex;align-items:center;justify-content:center}
+.sheet .ic svg{width:24px;height:24px}
 footer{color:var(--sub);font-size:13px;text-align:center;margin-top:22px}
 a.lnk{color:var(--brand)}
 </style>
@@ -156,12 +177,13 @@ a.lnk{color:var(--brand)}
 <body>
 <header><h1>員工入口</h1><span id="who"></span><button id="logout" type="button">登出</button></header>
 <main id="app"><p class="muted">讀取中…</p></main>
+<dialog class="sheet" id="sheet" aria-label="其他類別"></dialog>
 <!-- 改 config.js 時要一起換 v= 後面的版本，不然瀏覽器會用舊的設定檔最多 10 分鐘 -->
 <script src="config.js?v=2026.12.30_18.44"></script>
 <script>
-// Version: 2027.01.02_15.21
+// Version: 2027.01.02_17.17
 const CFG = window.PORTAL_CONFIG || {};
-const VERSION = '2027.01.02_15.21';
+const VERSION = '2027.01.02_17.17';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const REAUTH = '[需要重新驗證]';
@@ -224,6 +246,9 @@ const ICONS = {
   'list-check': '<path d="m3.5 5.5 1.5 1.5L7.5 4.5M3.5 11.5 5 13l2.5-2.5M3.5 17.5 5 19l2.5-2.5M11 6h9M11 12h9M11 18h9"/>',
   'book': '<path d="M12 6.5C10 5 7 4.5 3 5v13.5c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5zM12 6.5V20"/>',
   'box': '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9M16 5.25l-8 4.5"/>',
+  'shield': '<path d="M12 3c2.5 2 5 3 8 3 0 7-2.5 12-8 15-5.5-3-8-8-8-15 3 0 5.5-1 8-3z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/>',
+  'apps': '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
+  'dots': '<circle cx="5" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="19" cy="12" r="1.5" fill="currentColor"/>',
   'link': '<path d="M10 14a3.5 3.5 0 0 0 5 0l4-4a3.5 3.5 0 0 0-5-5l-.5.5"/><path d="M14 10a3.5 3.5 0 0 0-5 0l-4 4a3.5 3.5 0 0 0 5 5l.5-.5"/>',
 };
 const icon = (n) => '<span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24">' + (ICONS[n] || ICONS.link) + '</svg></span>';
@@ -263,6 +288,7 @@ function openWanted(cards, final) {
 }
 
 function showLogin(msg, isErr) {
+  closeSheet(); TAB.me = ''; try { sessionStorage.removeItem(TAB_KEY); } catch (e) { /* 無妨 */ }
   ME = null; SHOWN = ''; SEQ++; last.clear(); truckForget(); sso.save({}); document.body.classList.remove('viewing');
   VIEW = null; PEOPLE = null; PJOB++; PBUSY = false; PERR = ''; ASK = ''; GBUSY = false; GERR = ''; H_BACK = 0; H_BUSY = false; H_ERR = false; H_NOW = null;
   $('logout').style.display = 'none'; $('who').textContent = '';
@@ -454,11 +480,75 @@ $('app').addEventListener('click', (ev) => {
 const sig = (d) => JSON.stringify([dayNo(), d.name, d.cards, d.failed || [], !!d.canView, d.gate || '']);
 // 要不要存在這台裝置：有系統讀不到時不存，免得下次打開少卡片；先給的舊名單裡還沒有他（剛加進來的人）也不存
 const savable = (d) => !!(d && Array.isArray(d.cards) && !(d.failed && d.failed.length) && (d.cards.length || !d.stale));
+/* 資料夾：卡片超過 5 張、又不只一類時，最上面一排資料夾，下面只列選到的那一類。5 類以上時，第 4 格是「更多」，按了彈出選單。 */
+const FLAT_MAX = 5, ROW_MAX = 4, CORE = ['勞安衛環保', '出勤', '文件'], REST = '其他';   // CORE：固定排前面、不合併
+const FOLDER = { '勞安衛環保': ['勞安環保', 'shield'], '出勤': ['出勤', 'clock'], '文件': ['文件', 'folder'], '車輛': ['車輛', 'truck'], '其他': ['其他', 'apps'] };
+const fName = (g) => (FOLDER[g] || [g])[0], fIcon = (g) => (FOLDER[g] || [g, 'box'])[1];
+const svgOf = (n) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[n] || ICONS.link) + '</svg>';
+// 選到哪一類。自己的入口記在這個分頁 30 分鐘（手機開了別的系統再回來，還在同一類）；看同事的入口另外記，換人就從第一類開始
+const TAB_KEY = 'portalTab_v1', TAB = { me: '', view: '', who: '' };
+try { const o = JSON.parse(sessionStorage.getItem(TAB_KEY) || 'null'); if (o && Date.now() - o.t < 1800000) TAB.me = String(o.g); } catch (e) { /* 當作沒選過 */ }
+let CARDS = [];   // 畫面上這個人的全部卡片：換資料夾時從這裡拿
+/** 卡片分成資料夾：[{ g, cards }]；不用分時回 null。只有 1 張的類別（CORE 以外）有兩個以上時，併進「其他」。 */
+function foldersOf(cards) {
+  const by = {}, add = (g, c) => { (by[g] = by[g] || []).push(c); };
+  cards.forEach((c) => add(String(c.group || REST), c));
+  const minor = Object.keys(by).filter((g) => CORE.indexOf(g) < 0), single = minor.filter((g) => by[g].length === 1 || g === REST);
+  if (single.length > 1) { const all = [].concat.apply([], single.map((g) => by[g])); single.forEach((g) => { delete by[g]; }); by[REST] = all; }
+  const order = CORE.concat(Object.keys(by).filter((g) => CORE.indexOf(g) < 0 && g !== REST), REST).filter((g) => by[g]);
+  return packed(cards).length > FLAT_MAX && order.length > 1 ? order.map((g) => ({ g: g, cards: by[g] })) : null;
+}
+/** 這幾張卡片有幾件還沒做：橘色的卡片，和到期還沒填的每月檢查。每天的檢查不算（沒有使用就不用填）。 */
+const todo = (cards) => cards.reduce((n, c) => n + (c.warn ? 1 : 0) + (Array.isArray(c.rows) ? c.rows.filter((r) => { if (r.h || r.every === 'day' || !safeUrl(r.url)) return false; const st = checkState(r); return st.c === 'no' && !st.bad; }).length : 0), 0);
+const cntHtml = (n) => (n ? '<span class="cnt" aria-label="' + n + ' 件還沒做">' + n + '</span>' : '');
 function cardsHtml(cards) {
+  CARDS = cards;
+  cards.forEach((c) => { const u = safeUrl(c.url); if (u) ssoAdd(c, u); });   // 沒畫出來的卡片也要記，登出時才會一起登出
+  return '<div id="cards">' + foldHtml() + '</div>';
+}
+function foldHtml() {
+  const fs = foldersOf(CARDS);
+  if (!fs) return listHtml(packed(CARDS));
+  const k = VIEW ? 'view' : 'me';
+  if (VIEW && TAB.who !== VIEW.id) { TAB.who = VIEW.id; TAB.view = ''; }
+  const cur = fs.find((f) => f.g === TAB[k]) || fs[0], more = fs.length > ROW_MAX, rest = more ? fs.slice(ROW_MAX - 1) : [], inRest = rest.indexOf(cur) >= 0;
+  const cell = (attr, on, ic, name, n) => '<button type="button" ' + attr + (on ? ' class="on"' : '') + '>' + svgOf(ic) + name + cntHtml(n) + '</button>';
+  // 手冊在資料夾裡一份一張，不用再按一次展開
+  const own = cur.cards.map((c) => (/^使用手冊/.test(String(c.sub || '')) ? Object.assign({}, c, { icon: 'book', sub: '使用手冊（只能看）' }) : c));
+  return '<div class="fold" role="group" aria-label="類別">' + (more ? fs.slice(0, ROW_MAX - 1) : fs).map((f) => cell('data-tab="' + esc(f.g) + '" aria-pressed="' + (f === cur) + '"', f === cur, fIcon(f.g), esc(fName(f.g)), todo(f.cards))).join('')
+    + (more ? cell('id="more" aria-haspopup="dialog"', inRest, inRest ? fIcon(cur.g) : 'dots', (inRest ? esc(fName(cur.g)) : '更多') + '<small aria-hidden="true">▾</small>', todo([].concat.apply([], rest.map((f) => f.cards)))) : '') + '</div>'
+    + '<h2>' + esc(fName(cur.g)) + '・' + cur.cards.length + ' 項</h2>' + listHtml(own, true);
+}
+/** 換一類：只重畫卡片這一塊。往下捲過的話，捲回這一類的開頭。 */
+function pickTab(g) {
+  TAB[VIEW ? 'view' : 'me'] = g;
+  if (!VIEW) { try { sessionStorage.setItem(TAB_KEY, JSON.stringify({ t: Date.now(), g: g })); } catch (e) { /* 存不了就只記到關掉這一頁 */ } }
+  const el = $('cards'); if (!el) return;
+  el.innerHTML = foldHtml();
+  const top = el.getBoundingClientRect().top - document.querySelector('header').offsetHeight;
+  if (top < 0) window.scrollBy(0, top);
+  const b = el.querySelector('.fold .on'); if (b) b.focus({ preventScroll: true });
+}
+function openSheet() {
+  const fs = foldersOf(CARDS), el = $('sheet'); if (!fs) return;
+  const now = TAB[VIEW ? 'view' : 'me'];
+  el.innerHTML = '<div class="top"><span>其他類別</span><button type="button" data-close>關閉</button></div>' + fs.slice(ROW_MAX - 1).map((f) => '<button type="button" class="op" data-tab="' + esc(f.g) + '"' + (f.g === now ? ' aria-current="true"' : '') + '>' + icon(fIcon(f.g)) + '<b>' + esc(fName(f.g)) + '</b>' + cntHtml(todo(f.cards)) + '<small>' + (f.g === now ? '目前在這裡' : f.cards.length + ' 項') + '</small></button>').join('');
+  if (el.showModal) el.showModal(); else el.setAttribute('open', '');
+}
+function closeSheet() { const el = $('sheet'); if (!el.open) return; if (el.close) el.close(); else el.removeAttribute('open'); }
+$('sheet').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-tab]');
+  if (b) { closeSheet(); pickTab(b.dataset.tab); } else if (ev.target.closest('[data-close]') || (ev.detail && ev.clientY < $('sheet').getBoundingClientRect().top)) closeSheet();   // 按到上面變暗的地方
+});
+$('app').addEventListener('click', (ev) => { const b = ev.target.closest('.fold button'); if (b) { if (b.id === 'more') openSheet(); else pickTab(b.dataset.tab); } });
+const headH = () => document.documentElement.style.setProperty('--hh', document.querySelector('header').offsetHeight + 'px');
+window.addEventListener('resize', headH); headH();
+/** 一張一張畫。cards 已經併好手冊；noHead＝不用每一類的小標題（資料夾裡）。 */
+function listHtml(cards, noHead) {
   if (!cards.length) return '<div class="box"><p style="margin:0">目前沒有開放給你的系統。</p><p class="muted" style="margin-bottom:0">需要使用時，請跟管理者說。</p></div>';
   let html = '', group = null;
-  packed(cards).forEach((c) => {
-    if (c.group !== group) { group = c.group; html += '<h2>' + esc(group) + '</h2>'; }
+  cards.forEach((c) => {
+    if (!noHead && c.group !== group) { group = c.group; html += '<h2>' + esc(group) + '</h2>'; }
     if (c.manuals) { html += manualCard(c); return; }
     if (Array.isArray(c.rows)) { html += checkCard(c); return; }
     const u = safeUrl(c.url);
@@ -471,7 +561,7 @@ function cardsHtml(cards) {
 }
 function render(d) {
   ME = { name: d.name, canView: !!d.canView }; SHOWN = sig(d);
-  $('who').textContent = d.name; $('logout').style.display = 'inline-block';
+  $('who').textContent = d.name; $('logout').style.display = 'inline-block'; headH();
   const cards = Array.isArray(d.cards) ? d.cards : [];
   let html = d.canView ? '<button class="peek" id="peek" type="button"><svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS.users + '</svg><span>入口管理<small>誰可以登入' + (GATE[d.gate] ? '（現在：' + GATE[d.gate].t + '）' : '') + '、看同事的入口</small></span><span class="go" aria-hidden="true">›</span></button>' : '';
   if (d.failed && d.failed.length) html += '<p class="warn">有些系統暫時讀不到（' + esc(d.failed.join('、')) + '），等一下再按「重新整理」。</p>';
@@ -539,7 +629,7 @@ try { history.scrollRestoration = 'manual'; } catch (e) { /* 無妨 */ }
 /** st 見 VIEW。push＝從按鈕進來（手機的「上一頁」走 popstate，不再加一筆）。 */
 function go(st, push) {
   if (push) history.pushState(st, '');
-  VIEW = st;
+  VIEW = st; closeSheet();
   document.body.classList.toggle('viewing', !!st && (st.v !== 'truck' || !!st.id));   // 橘色標題＝正在看同事的
   window.scrollTo(0, 0);
   if (!st) { SHOWN = ''; boot(); return; }
